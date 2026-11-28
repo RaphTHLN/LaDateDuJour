@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, Interaction, MessageFlags, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, Interaction, MessageFlags, PermissionFlagsBits, InteractionContextType, ApplicationIntegrationType } = require('discord.js');
 const db = require('../database_manager.js');
 
 module.exports = {
@@ -7,6 +7,8 @@ module.exports = {
         .setName('events')
         .setDescription('Gère les événements dans la base de données du bot.')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+        .setContexts(InteractionContextType.Guild)
+        .setIntegrationTypes([ApplicationIntegrationType.GuildInstall])
         .addSubcommand(subcommand =>
             subcommand
                 .setName('definir')
@@ -26,6 +28,7 @@ module.exports = {
                 .addStringOption(option =>
                     option.setName('description')
                         .setDescription('Une brève description de l\'événement')
+                        .setMaxLength(300)
                         .setRequired(true))
                 .addIntegerOption(option =>
                     option.setName('annee')
@@ -54,8 +57,17 @@ module.exports = {
      * @param {Interaction} interaction
      */
     async run(interaction) {
+        // Contrôle d'autorisation côté serveur : setDefaultMemberPermissions n'est qu'un
+        // réglage par défaut, modifiable par chaque serveur, et ignoré en message privé.
+        if (!interaction.inGuild() || !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+            return interaction.reply({
+                content: '❌ Cette commande est réservée aux administrateurs, sur un serveur.',
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
         const subcommand = interaction.options.getSubcommand();
-        const userId = interaction.user.id;
+        const guildId = interaction.guildId;
 
         if (subcommand === 'definir') {
             const jour = interaction.options.getInteger('jour');
@@ -70,7 +82,7 @@ module.exports = {
             }
 
             try {
-                db.addServerEvent(jour, mois, annee, description);
+                db.addServerEvent(guildId, jour, mois, annee, description);
                 const dateString = annee ? `${jour}/${mois}/${annee}` : `${jour}/${mois}`;
                 return interaction.reply({ content: `Ton événement a bien été enregistré au ${dateString} !`});
             } catch (error) {
@@ -80,7 +92,7 @@ module.exports = {
         }
 
         if (subcommand === 'voir') {
-            const events = db.getServerEvents();
+            const events = db.getServerEvents(null, null, guildId);
             if (events.length > 0) {
                 let response = "Voici les événements enregistrés :\n";
                 for (const event of events) {
@@ -95,7 +107,7 @@ module.exports = {
 
         if (subcommand === 'supprimer') {
             try {
-                const result = db.deleteServerEvent(interaction.options.getInteger('id'));
+                const result = db.deleteServerEvent(interaction.options.getInteger('id'), guildId);
                 if (result.changes > 0) {
                     return interaction.reply({ content: "L'événement a bien été supprimé de la base de données."});
                 } else {

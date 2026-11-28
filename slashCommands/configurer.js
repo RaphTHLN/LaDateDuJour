@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, MessageFlags, EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, MessageFlags, EmbedBuilder, PermissionFlagsBits, InteractionContextType, ApplicationIntegrationType } = require('discord.js');
 const configManager = require('../config_manager');
 
 module.exports = {
@@ -7,6 +7,8 @@ module.exports = {
         .setName('configurer')
         .setDescription('Configure le bot pour ce serveur')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+        .setContexts(InteractionContextType.Guild)
+        .setIntegrationTypes([ApplicationIntegrationType.GuildInstall])
         .addSubcommand(subcommand =>
             subcommand
                 .setName('canal')
@@ -49,9 +51,10 @@ module.exports = {
      */
     async run(interaction) {
         // Vérifier les permissions
-        if (!interaction.member.permissions.has(PermissionFlagsBits.Administrator)) {
+        // interaction.member est null en message privé : on s'appuie sur memberPermissions.
+        if (!interaction.inGuild() || !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
             return interaction.reply({
-                content: '❌ Vous devez être administrateur pour utiliser cette commande.',
+                content: '❌ Vous devez être administrateur, sur un serveur, pour utiliser cette commande.',
                 flags: MessageFlags.Ephemeral
             });
         }

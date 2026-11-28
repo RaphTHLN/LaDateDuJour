@@ -31,6 +31,14 @@ function init() {
             );
         `).run();
 
+        // Migration : les événements sont désormais propres à chaque serveur.
+        // Les anciennes lignes (guild_id NULL) ne sont plus affichées nulle part.
+        const columns = db.prepare('PRAGMA table_info(server_events)').all();
+        if (!columns.some(column => column.name === 'guild_id')) {
+            db.prepare('ALTER TABLE server_events ADD COLUMN guild_id TEXT').run();
+        }
+        db.prepare('CREATE INDEX IF NOT EXISTS idx_server_events_guild ON server_events(guild_id)').run();
+
         console.log("Base de données initialisée avec succès.");
     } catch (error) {
         console.error("Erreur lors de l'initialisation de la base de données :", error);
@@ -77,15 +85,18 @@ function deleteBirthday(userId) {
     return stmt.run(userId);
 }
 
-function getServerEvents(jour, mois) {
+function getServerEvents(jour, mois, guildId) {
+    // Sans serveur précis, on ne renvoie rien : jamais d'événements d'un autre serveur.
+    if (!guildId) return [];
     try {
         const stmt = db.prepare(
             `SELECT id, jour, mois, annee, description
             FROM server_events
-            WHERE (jour = ? OR ? IS NULL)
+            WHERE guild_id = ?
+            AND (jour = ? OR ? IS NULL)
             AND (mois = ? OR ? IS NULL)`
         );
-        const rows = stmt.all(jour, jour, mois, mois);
+        const rows = stmt.all(guildId, jour ?? null, jour ?? null, mois ?? null, mois ?? null);
 
         return rows;
     } catch (error) {
@@ -94,17 +105,19 @@ function getServerEvents(jour, mois) {
     }
 }
 
-function addServerEvent(jour, mois, annee, description) {
+function addServerEvent(guildId, jour, mois, annee, description) {
+    if (!guildId) throw new Error('guildId requis pour ajouter un événement');
     const stmt = db.prepare(`
-        INSERT INTO server_events (jour, mois, annee, description)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO server_events (guild_id, jour, mois, annee, description)
+        VALUES (?, ?, ?, ?, ?)
     `);
-    stmt.run(jour, mois, annee, description);
+    stmt.run(guildId, jour, mois, annee, description);
 }
 
-function deleteServerEvent(id) {
-    const stmt = db.prepare('DELETE FROM server_events WHERE id = ?');
-    return stmt.run(id);
+function deleteServerEvent(id, guildId) {
+    // Le guild_id dans la clause WHERE empêche de supprimer l'événement d'un autre serveur.
+    const stmt = db.prepare('DELETE FROM server_events WHERE id = ? AND guild_id = ?');
+    return stmt.run(id, guildId);
 }
 
 init();

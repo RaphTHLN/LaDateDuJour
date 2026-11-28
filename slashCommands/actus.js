@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, InteractionContextType, ApplicationIntegrationType } = require('discord.js');
 const newsConfig = require('../news_config_manager');
 const newsManager = require('../news_manager');
 
@@ -8,6 +8,8 @@ module.exports = {
         .setName('actus')
         .setDescription('Configure et gère les actualités du jour')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+        .setContexts(InteractionContextType.Guild)
+        .setIntegrationTypes([ApplicationIntegrationType.GuildInstall])
         .addSubcommand(subcommand =>
             subcommand
                 .setName('configurer')
@@ -57,6 +59,13 @@ module.exports = {
         ),
 
     async run(interaction) {
+        if (!interaction.inGuild() || !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+            return interaction.reply({
+                content: '❌ Cette commande est réservée aux administrateurs, sur un serveur.',
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
         const guildId = interaction.guildId;
         const subcommand = interaction.options.getSubcommand();
 

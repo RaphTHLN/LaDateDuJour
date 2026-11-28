@@ -10,19 +10,28 @@ const configManager = require('./config_manager');
 const { buildDailyMessages } = require('./daily_renderer');
 const {
     finalizeDailyContent,
-    prepareDailyContent
+    prepareDailyContent,
+    resolveGuildSections
 } = require('./daily_pipeline');
 const { createDailyScheduler } = require('./daily_scheduler');
 
 const config = fs.existsSync('./config.json') ? require('./config.json') : {};
 const token = process.env.DISCORD_TOKEN || '';
 const channelId = process.env.channelId || process.env.CHANNEL_ID || config.channelId;
+// Par défaut, le bot ne déclenche AUCUNE mention (@everyone, @here, rôles, utilisateurs).
+// Le message quotidien précise lui-même les mentions autorisées (voir daily_renderer.js).
 const client = new Client({
     intents: [
         IntentsBitField.Flags.Guilds,
         IntentsBitField.Flags.GuildMessages,
         IntentsBitField.Flags.MessageContent
-    ]
+    ],
+    allowedMentions: { parse: [] }
+});
+
+// Une promesse rejetée dans un listener ne doit pas faire tomber tout le bot.
+process.on('unhandledRejection', (reason) => {
+    console.error('Promesse rejetée non gérée :', reason);
 });
 
 function getActiveServers() {
@@ -42,8 +51,12 @@ async function sendPreparedMessage(server, sections, date) {
         throw new Error(`Canal ${server.channel_id} introuvable ou non accessible`);
     }
 
+    // Les sections propres à un serveur (ex. événements du serveur) sont résolues ici,
+    // pour qu'un serveur ne reçoive jamais le contenu d'un autre.
+    const guildSections = await resolveGuildSections(sections, date, server.guild_id);
+
     const payloads = buildDailyMessages({
-        sections,
+        sections: guildSections,
         date,
         roleId: server.role_id,
         botUserId: client.user.id

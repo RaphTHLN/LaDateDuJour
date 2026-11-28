@@ -1,4 +1,4 @@
-const { Client } = require("discord.js")
+const { Client, MessageFlags } = require("discord.js")
 const fs = require("fs")
 const slashCommands = {}
 let config = {}
@@ -52,26 +52,41 @@ async function init(client) {
         }
     });
 
-    client.on("interactionCreate", interaction => {
+    client.on("interactionCreate", async interaction => {
         if (!interaction.isCommand()) return
-        let cmd = slashCommands[interaction.commandName]
-        if (cmd) {
-            cmd.run(interaction, client)
+        const cmd = slashCommands[interaction.commandName]
+        if (!cmd) return
+        try {
+            await cmd.run(interaction, client)
+        } catch (error) {
+            // Une erreur dans une commande ne doit jamais faire tomber le bot.
+            console.error(`Erreur dans la commande /${interaction.commandName}:`, error)
+            const payload = { content: "❌ Une erreur est survenue.", flags: MessageFlags.Ephemeral }
+            try {
+                if (interaction.deferred || interaction.replied) await interaction.followUp(payload)
+                else await interaction.reply(payload)
+            } catch (replyError) {
+                console.error("Impossible de répondre à l'interaction:", replyError.message)
+            }
         }
     })
 
     client.on("messageCreate", async (message) => {
+      try {
         const prefix = "LDDJ!"
+        // Ignorer les bots, les webhooks (message.member vaut null) et les messages hors serveur.
+        if (message.author.bot || message.webhookId || !message.guild || !message.member) return
+        if (!message.content.startsWith(prefix)) return
         const args = message.content.slice(prefix.length).split(/ +/)
         const command = args[0]?.toLowerCase()
         if (message.content === "LDDJ!deploy") {
-            if (!config.devs?.includes(message.member.id)) return message.channel.send({content:"Vous n'avez pas la permission"})
+            if (!config.devs?.includes(message.author.id)) return message.channel.send({content:"Vous n'avez pas la permission"})
             if (!fs.existsSync("./slashCommands")) return message.channel.send("Aucune commande trouvée.")
             const count = await deployCommands(message.guild);
             message.channel.send(`${count} commandes ont été enregistrées.`)
         }
         else if (message.content === "LDDJ!deployglobal") {
-            if (!config.devs?.includes(message.member.id)) {
+            if (!config.devs?.includes(message.author.id)) {
                 return message.channel.send("Vous n'avez pas la permission");
             }
 
@@ -79,7 +94,7 @@ async function init(client) {
             message.channel.send(`🌍 ${count} commandes globales déployées ! (peut prendre du temps à apparaître)`);
         }
         else if (message.content === "LDDJ!send") {
-            if (!config.devs?.includes(message.member.id)) return message.channel.send({content:"Vous n'avez pas la permission"})
+            if (!config.devs?.includes(message.author.id)) return message.channel.send({content:"Vous n'avez pas la permission"})
             try {
                 await message.channel.send("🚀 Envoi de la date du jour sur tous les serveurs...");
                 const { sendDailyMessageManually } = require("./index.js");
@@ -91,7 +106,7 @@ async function init(client) {
             }
         }
         else if (command === "actusSend") {
-            if (!config.devs?.includes(message.member.id)) return message.channel.send({content:"Vous n'avez pas la permission"})
+            if (!config.devs?.includes(message.author.id)) return message.channel.send({content:"Vous n'avez pas la permission"})
 
             try {
                 const newsConfig = require("./news_config_manager");
@@ -131,6 +146,9 @@ async function init(client) {
                 await message.channel.send(`❌ Erreur: ${err.message}`);
             }
         }
+      } catch (error) {
+        console.error("Erreur dans le gestionnaire de messages:", error)
+      }
     })
 }
 

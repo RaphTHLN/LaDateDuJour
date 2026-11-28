@@ -20,6 +20,13 @@ function createPreparation(date) {
 async function runModule(preparation, file, options = {}) {
     try {
         const dailyModule = require(path.join(modulesDir, file));
+        if (dailyModule.perGuild) {
+            // Section propre à chaque serveur : résolue à l'envoi (voir resolveGuildSections).
+            preparation.sections.set(file, { perGuild: true, file });
+            preparation.pending.delete(file);
+            console.log(`${file} (par serveur)`);
+            return;
+        }
         const section = await dailyModule.getSection(preparation.date, options);
         preparation.sections.set(file, section || null);
         preparation.pending.delete(file);
@@ -61,9 +68,28 @@ function getPreparedSections(preparation) {
         .filter(Boolean);
 }
 
+async function resolveGuildSections(sections, date, guildId) {
+    const resolved = [];
+    for (const section of sections) {
+        if (!section.perGuild) {
+            resolved.push(section);
+            continue;
+        }
+        try {
+            const dailyModule = require(path.join(modulesDir, section.file));
+            const guildSection = await dailyModule.getSection(date, { guildId });
+            if (guildSection) resolved.push(guildSection);
+        } catch (error) {
+            console.error(`Erreur sur le module ${section.file}:`, error);
+        }
+    }
+    return resolved;
+}
+
 module.exports = {
     createPreparation,
     finalizeDailyContent,
     getPreparedSections,
-    prepareDailyContent
+    prepareDailyContent,
+    resolveGuildSections
 };
