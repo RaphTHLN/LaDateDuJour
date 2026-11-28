@@ -75,6 +75,25 @@ npm install @google/generative-ai
 - Pour une migration depuis v2: exécutez `/configurer canal #canal` sur chaque serveur
 - Ou définissez `CHANNEL_ID` dans le `.env` (fallback automatique)
 
+## 🔒 Données et sécurité
+
+- **Isolation par serveur** : les anniversaires et les événements (`/anniversaire`, `/events`) sont propres à chaque serveur. Un serveur ne voit, ne modifie et ne reçoit jamais les données d'un autre. Elles sont supprimées quand le bot quitte le serveur.
+- **Année de naissance** : jamais affichée par `/anniversaire chercher` ; elle n'apparaît que dans le message quotidien (âge) si l'utilisateur l'a renseignée.
+- **Mentions** : le bot ne mentionne jamais `@everyone` / `@here`. Seuls les utilisateurs (anniversaires) et le rôle configuré peuvent être mentionnés dans le message quotidien.
+- **Actualités** : les articles sont traités comme des données non fiables (liens, mentions et invitations retirés avant et après le passage dans l'IA).
+- **Permissions des fichiers** : au démarrage, `.env`, `config.json` et `data/` sont restreints au seul propriétaire (`600` / `700`).
+
+### Migration depuis une version antérieure
+
+Les anniversaires enregistrés avant l'isolation par serveur n'ont pas de serveur connu : ils sont conservés sous l'identifiant `legacy` et ne s'affichent nulle part. Pour les rattacher à un serveur (remplace `ID_DU_SERVEUR`) :
+
+```sql
+-- sqlite3 data/database.db
+UPDATE anniversaires SET guild_id = 'ID_DU_SERVEUR' WHERE guild_id = 'legacy';
+```
+
+Les anciens événements du serveur (sans `guild_id`) ne sont plus affichés ; ils peuvent être rattachés de la même façon avec `UPDATE server_events SET guild_id = 'ID_DU_SERVEUR' WHERE guild_id IS NULL;`.
+
 ## 📝 Contribuer
 
 Les contributions sont bienvenues ! N'hésite pas à ouvrir des issues ou des pull requests.

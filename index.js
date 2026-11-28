@@ -1,3 +1,5 @@
+// Doit rester la première ligne : restreint les permissions avant l'ouverture des bases de données.
+require('./security_hardening');
 require('dotenv').config();
 const fs = require('fs');
 const {

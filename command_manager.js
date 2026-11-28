@@ -52,6 +52,18 @@ async function init(client) {
         }
     });
 
+    // Quand le bot quitte (ou est retiré d'un) serveur, on supprime les données personnelles
+    // qui y étaient liées (anniversaires, événements) ainsi que la configuration du serveur.
+    client.on("guildDelete", guild => {
+        try {
+            const purged = require("./database_manager").deleteGuildData(guild.id)
+            require("./config_manager").deleteServer(guild.id)
+            console.log(`🗑️ Données du serveur ${guild.id} supprimées (${purged.birthdays} anniversaire(s), ${purged.events} événement(s))`)
+        } catch (error) {
+            console.error(`Erreur lors de la suppression des données du serveur ${guild.id}:`, error)
+        }
+    })
+
     client.on("interactionCreate", async interaction => {
         if (!interaction.isCommand()) return
         const cmd = slashCommands[interaction.commandName]

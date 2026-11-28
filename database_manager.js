@@ -2,24 +2,47 @@ const fs = require("fs");
 // Crée le dossier 'data' s'il n'existe pas
 const dir = './data';
 if (!fs.existsSync(dir)){
-    fs.mkdirSync(dir);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 }
 
-const db = require('better-sqlite3')('data/database.db', { verbose: console.log });
+// Pas d'option `verbose` : elle écrirait chaque requête SQL (IDs utilisateurs, dates de naissance) dans les logs.
+const db = require('better-sqlite3')('data/database.db');
 
 function init() {
     try {
         db.pragma('journal_mode = WAL');
 
-        const createTableStmt = db.prepare(`
+        // Migration : un anniversaire appartient à un serveur (consentement par serveur).
+        // Les anciennes lignes, sans serveur connu, passent sous le guild_id 'legacy' :
+        // elles sont conservées mais ne s'affichent nulle part (voir README / commit).
+        const birthdayColumns = db.prepare('PRAGMA table_info(anniversaires)').all();
+        const needsBirthdayMigration = birthdayColumns.length > 0
+            && !birthdayColumns.some(column => column.name === 'guild_id');
+
+        const createBirthdaysTable = () => db.prepare(`
             CREATE TABLE IF NOT EXISTS anniversaires (
-                user_id TEXT PRIMARY KEY,
+                guild_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
                 jour INTEGER NOT NULL,
                 mois INTEGER NOT NULL,
-                annee INTEGER
+                annee INTEGER,
+                PRIMARY KEY (guild_id, user_id)
             );
-        `);
-        createTableStmt.run();
+        `).run();
+
+        if (needsBirthdayMigration) {
+            db.transaction(() => {
+                db.prepare('ALTER TABLE anniversaires RENAME TO anniversaires_legacy').run();
+                createBirthdaysTable();
+                db.prepare(`
+                    INSERT INTO anniversaires (guild_id, user_id, jour, mois, annee)
+                    SELECT 'legacy', user_id, jour, mois, annee FROM anniversaires_legacy
+                `).run();
+                db.prepare('DROP TABLE anniversaires_legacy').run();
+            })();
+        } else {
+            createBirthdaysTable();
+        }
 
         db.prepare(`
             CREATE TABLE IF NOT EXISTS server_events (
@@ -45,44 +68,46 @@ function init() {
     }
 }
 
-function getBirthday(jour, mois) {
+function getBirthday(jour, mois, guildId) {
+    // Sans serveur précis, on ne renvoie rien : jamais les anniversaires d'un autre serveur.
+    if (!guildId) return [];
     try {
         const stmt = db.prepare(
-            `SELECT user_id, annee, jour, mois 
-            FROM anniversaires 
-            WHERE (jour = ? OR ? IS NULL) 
+            `SELECT user_id, annee, jour, mois
+            FROM anniversaires
+            WHERE guild_id = ?
+            AND (jour = ? OR ? IS NULL)
             AND (mois = ? OR ? IS NULL)`);
-        const rows = stmt.all(jour, jour, mois, mois); 
-        
-        // .all() retourne tous les résultats
-        return rows;
+        return stmt.all(guildId, jour ?? null, jour ?? null, mois ?? null, mois ?? null);
     } catch (error) {
         console.error("Erreur lors de la récupération des anniversaires :", error);
         return []; // Retourner un tableau vide en cas d'erreur
     }
 }
-function addOrUpdateBirthday(userId, jour, mois, annee) {
+
+function addOrUpdateBirthday(guildId, userId, jour, mois, annee) {
+    if (!guildId) throw new Error('guildId requis pour enregistrer un anniversaire');
     // 'INSERT ... ON CONFLICT' permet de faire un 'UPSERT' (UPDATE or INSERT)
-    // Si user_id existe déjà, il met à jour la ligne, sinon il l'insère.
     const stmt = db.prepare(`
-        INSERT INTO anniversaires (user_id, jour, mois, annee) 
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(user_id) DO UPDATE SET
+        INSERT INTO anniversaires (guild_id, user_id, jour, mois, annee)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(guild_id, user_id) DO UPDATE SET
             jour = excluded.jour,
             mois = excluded.mois,
             annee = excluded.annee;
     `);
-    stmt.run(userId, jour, mois, annee);
+    stmt.run(guildId, userId, jour, mois, annee);
 }
 
-function getBirthdayForUser(userId) {
-    const stmt = db.prepare('SELECT jour, mois, annee FROM anniversaires WHERE user_id = ?');
-    return stmt.get(userId); // .get() retourne la première ligne trouvée
+function getBirthdayForUser(guildId, userId) {
+    if (!guildId) return undefined;
+    const stmt = db.prepare('SELECT jour, mois, annee FROM anniversaires WHERE guild_id = ? AND user_id = ?');
+    return stmt.get(guildId, userId); // .get() retourne la première ligne trouvée
 }
 
-function deleteBirthday(userId) {
-    const stmt = db.prepare('DELETE FROM anniversaires WHERE user_id = ?');
-    return stmt.run(userId);
+function deleteBirthday(guildId, userId) {
+    const stmt = db.prepare('DELETE FROM anniversaires WHERE guild_id = ? AND user_id = ?');
+    return stmt.run(guildId, userId);
 }
 
 function getServerEvents(jour, mois, guildId) {
@@ -120,6 +145,15 @@ function deleteServerEvent(id, guildId) {
     return stmt.run(id, guildId);
 }
 
+// Supprime toutes les données d'un serveur (quand le bot en est retiré).
+function deleteGuildData(guildId) {
+    if (!guildId) return { birthdays: 0, events: 0 };
+    return db.transaction(() => ({
+        birthdays: db.prepare('DELETE FROM anniversaires WHERE guild_id = ?').run(guildId).changes,
+        events: db.prepare('DELETE FROM server_events WHERE guild_id = ?').run(guildId).changes
+    }))();
+}
+
 init();
 
 module.exports = {
@@ -129,5 +163,6 @@ module.exports = {
     deleteBirthday,
     getServerEvents,
     addServerEvent,
-    deleteServerEvent
+    deleteServerEvent,
+    deleteGuildData
 };
