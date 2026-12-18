@@ -117,7 +117,7 @@ async function init(client) {
                 await message.channel.send(`❌ Erreur: ${err.message}`);
             }
         }
-        else if (command === "actusSend") {
+        else if (command === "actussend") {
             if (!config.devs?.includes(message.author.id)) return message.channel.send({content:"Vous n'avez pas la permission"})
 
             try {
