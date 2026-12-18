@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, MessageFlags, EmbedBuilder, PermissionFlagsBits, InteractionContextType, ApplicationIntegrationType } = require('discord.js');
+const { SlashCommandBuilder, ChannelType, MessageFlags, EmbedBuilder, PermissionFlagsBits, InteractionContextType, ApplicationIntegrationType } = require('discord.js');
 const configManager = require('../config_manager');
 
 module.exports = {
@@ -16,6 +16,7 @@ module.exports = {
                 .addChannelOption(option =>
                     option.setName('canal')
                         .setDescription('Le canal de destination')
+                        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
                         .setRequired(true)))
         .addSubcommand(subcommand =>
             subcommand
