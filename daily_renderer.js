@@ -1,6 +1,5 @@
 const {
     actionRow,
-    container,
     mediaGallery,
     separator,
     text,
