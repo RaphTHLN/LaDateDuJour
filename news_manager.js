@@ -7,8 +7,8 @@ async function fetchLatestNews() {
     const apiKey = process.env.NEWS_API_KEY;
 
     if (!apiKey) {
-        console.warn('⚠️  NEWS_API_KEY non configurée dans .env. Utilisation de données de fallback.');
-        return getFallbackNews();
+        console.warn('⚠️  NEWS_API_KEY non configurée dans .env : pas d\'actualités.');
+        return [];
     }
 
     const params = new URLSearchParams({
@@ -31,11 +31,11 @@ async function fetchLatestNews() {
 
         if (parsed.status !== 'ok') {
             console.warn('⚠️  Erreur NewsAPI:', parsed.message);
-            return getFallbackNews();
+            return [];
         }
 
         if (!Array.isArray(parsed.articles)) {
-            return getFallbackNews();
+            return [];
         }
 
         // Le contenu des articles est écrit par des tiers : on le nettoie avant tout usage
@@ -49,26 +49,10 @@ async function fetchLatestNews() {
         }));
     } catch (error) {
         console.error('Erreur requête NewsAPI:', error.message);
-        return getFallbackNews();
+        return [];
     }
 }
 
-function getFallbackNews() {
-    return [
-        {
-            title: 'Actualité France 1',
-            description: 'Une actualité générale sur la France',
-            source: 'Fallback',
-            url: '#'
-        },
-        {
-            title: 'Actualité France 2',
-            description: 'Une autre actualité générale sur la France',
-            source: 'Fallback',
-            url: '#'
-        }
-    ];
-}
 function buildFallbackSummary(articles) {
     return articles.slice(0, 5)
         .map(article => {
@@ -87,9 +71,8 @@ function finalizeSummary(summary) {
 }
 
 async function summarizeNews(articles, { fallbackAI = false, date = new Date() } = {}) {
-    if (!articles || articles.length === 0) {
-        return '❌ Aucune actualité disponible pour le moment.';
-    }
+    // Sans article réel, pas de section : on ne publie jamais de contenu inventé.
+    if (!articles || articles.length === 0) return null;
 
     if (fallbackAI) return buildFallbackSummary(articles);
 
@@ -165,11 +148,11 @@ async function getDailyNewsSection(options = {}) {
 
         const summary = await summarizeNews(articles, options);
 
-        console.log('✓ Résumé généré avec succès');
+        if (summary) console.log('✓ Résumé généré avec succès');
         return summary;
     } catch (error) {
         console.error('Erreur dans getDailyNewsSection:', error.message);
-        if (options.fallbackAI) return buildFallbackSummary(getFallbackNews());
+        if (options.fallbackAI) return null;
         throw error;
     }
 }

@@ -177,6 +177,9 @@ module.exports = {
                 try {
                     const channel = await interaction.client.channels.fetch(config.channel_id);
                     const newsContent = await newsManager.getDailyNewsSection();
+                    if (!newsContent) {
+                        return interaction.editReply({ content: '⚠️ Aucune actualité disponible pour le moment.' });
+                    }
 
                     await channel.send(newsContent);
 

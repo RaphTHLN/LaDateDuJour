@@ -139,6 +139,7 @@ async function init(client) {
                     try {
                         const channel = await client.channels.fetch(serverConfig.channel_id);
                         const newsContent = await newsManager.getDailyNewsSection();
+                        if (!newsContent) throw new Error('aucune actualité disponible');
                         await channel.send(newsContent);
                         successCount++;
                         console.log(`✅ Actualités envoyées au serveur ${serverConfig.guild_id}`);
