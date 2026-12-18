@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { AIResponseError } = require('./ai_validation');
+const { cleanOldCache } = require('./cache_manager');
 
 const modulesDir = path.join(__dirname, 'modules');
 const moduleFiles = fs.readdirSync(modulesDir)
@@ -43,6 +44,8 @@ async function runModule(preparation, file, options = {}) {
 }
 
 async function prepareDailyContent(date, existing = null, options = {}) {
+    // Une fois par préparation quotidienne : sans ça, la table de cache ne fait que grossir.
+    if (!existing) cleanOldCache();
     const preparation = existing || createPreparation(date);
     const files = existing ? [...preparation.pending] : moduleFiles;
     for (const file of files) {
