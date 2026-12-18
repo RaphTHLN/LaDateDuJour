@@ -9,7 +9,7 @@ function getVillagerBirthday(date = new Date()) {
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"
   ];
-  const day = String(date.getDate()).padStart(2, '0');
+  const day = String(date.getDate()); // clés sans zéro initial : "1", pas "01"
   const monthName = mois[date.getMonth()];
   
   const villagers = acnhDB[monthName]?.[day];
