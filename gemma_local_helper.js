@@ -71,13 +71,7 @@ async function callOllamaAPI(prompt, timeoutMs = 30000) {
 }
 
 async function evaluateRelevance(people, eventType = 'birth') {
-    if (!isLocalAIEnabled()) {
-        // Fallback: score basique basé sur le nombre de mots dans la description
-        return people.map(p => ({
-            ...p,
-            popularite: Math.min(10, Math.max(1, Math.floor((p.description || '').split(' ').length / 5)))
-        }));
-    }
+    if (!isLocalAIEnabled()) return applyRelevanceFallback(people);
 
     try {
         const prompt = `Évalue la pertinence et la popularité de ces ${eventType === 'birth' ? 'naissances' : 'décès'}.
@@ -112,6 +106,7 @@ Réponds UNIQUEMENT avec un JSON valide sous cette forme (aucun texte avant ou a
     }
 }
 
+// Score basique basé sur le nombre de mots dans la description.
 function applyRelevanceFallback(people) {
     return people.map(person => ({
         ...person,
