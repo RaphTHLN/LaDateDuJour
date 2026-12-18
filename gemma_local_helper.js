@@ -37,7 +37,7 @@ async function callOllamaAPI(prompt, timeoutMs = 30000) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Content-Length': data.length
+                'Content-Length': Buffer.byteLength(data)
             },
             timeout: timeoutMs
         };
