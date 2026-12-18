@@ -23,7 +23,8 @@ async function callOllamaAPI(prompt, timeoutMs = 30000) {
             model: config.model,
             prompt: prompt,
             stream: false,
-            temperature: 0.3
+            // Ollama ne lit les paramètres du modèle que dans `options`.
+            options: { temperature: 0.3 }
         });
 
         const url = new URL(config.url);
