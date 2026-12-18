@@ -40,17 +40,14 @@ async function init(client) {
             // temporarily rejects command registration.
             console.error("Erreur lors de la synchronisation automatique des commandes globales:", error);
         }
-    }
 
-    client.on("guildCreate", async (guild) => {
-        try {
-            console.log(`✓ Bot ajouté au serveur: ${guild.name} (${guild.id})`);
-            await deployCommands(guild);
-            console.log(`✓ Commandes déployées automatiquement sur ${guild.name}`);
-        } catch (error) {
-            console.error(`✗ Erreur lors du déploiement sur ${guild.name}:`, error);
-        }
-    });
+        // Les commandes globales couvrent tous les serveurs. Les anciennes versions les
+        // enregistraient aussi par serveur à l'arrivée du bot, ce qui les affichait en double.
+        await Promise.all(client.guilds.cache.map(guild =>
+            guild.commands.set([]).catch(error =>
+                console.error(`Impossible de retirer les commandes du serveur ${guild.id}:`, error.message))
+        ));
+    }
 
     // Quand le bot quitte (ou est retiré d'un) serveur, on supprime les données personnelles
     // qui y étaient liées (anniversaires, événements) ainsi que la configuration du serveur.
