@@ -32,8 +32,8 @@ module.exports = {
                         .setRequired(true))
                 .addIntegerOption(option =>
                     option.setName('annee')
-                        .setDescription("L'année de l'événement (optionnel, ex: 2025)")
-                        .setRequired(false)
+                        .setDescription("L'année de l'événement (ex: 2025)")
+                        .setRequired(true)
                         .setMinValue(1900)
                         .setMaxValue(2030))
         )
@@ -72,19 +72,18 @@ module.exports = {
         if (subcommand === 'definir') {
             const jour = interaction.options.getInteger('jour');
             const mois = interaction.options.getInteger('mois');
-            const annee = interaction.options.getInteger('annee'); // Peut être null
+            const annee = interaction.options.getInteger('annee');
             const description = interaction.options.getString('description');
 
             // Validation simple de la date
-            const testDate = new Date(annee || 2000, mois - 1, jour); // On utilise 2000 comme année bissextile de base si non fournie
+            const testDate = new Date(annee, mois - 1, jour);
             if (testDate.getMonth() !== mois - 1) {
                 return interaction.reply({ content: `Cette date n'est pas valide. Le jour ${jour} n'existe pas dans le mois ${mois}.`, flags: MessageFlags.Ephemeral });
             }
 
             try {
                 db.addServerEvent(guildId, jour, mois, annee, description);
-                const dateString = annee ? `${jour}/${mois}/${annee}` : `${jour}/${mois}`;
-                return interaction.reply({ content: `Ton événement a bien été enregistré au ${dateString} !`});
+                return interaction.reply({ content: `Ton événement a bien été enregistré au ${jour}/${mois}/${annee} !`});
             } catch (error) {
                 console.error(error);
                 return interaction.reply({ content: "Une erreur est survenue lors de l'enregistrement de ton événement.", flags: MessageFlags.Ephemeral });
