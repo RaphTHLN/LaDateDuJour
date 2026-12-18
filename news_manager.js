@@ -1,4 +1,3 @@
-const https = require('https');
 const { callGeminiAPI } = require('./gemini_helper');
 const { callOllamaAPI, isLocalAIEnabled } = require('./gemma_local_helper');
 const { newsSummarySchema, parseStructuredResponse, runAIAttemptCycle } = require('./ai_validation');
@@ -12,63 +11,46 @@ async function fetchLatestNews() {
         return getFallbackNews();
     }
 
-    return new Promise((resolve, reject) => {
-        const query = encodeURIComponent('France');
-        const sortBy = 'publishedAt';
-        const language = 'fr';
-        const pageSize = 10;
+    const params = new URLSearchParams({
+        q: 'France',
+        sortBy: 'publishedAt',
+        language: 'fr',
+        pageSize: '10',
+        apiKey
+    });
 
-        const url = `https://newsapi.org/v2/everything?q=${query}&sortBy=${sortBy}&language=${language}&pageSize=${pageSize}&apiKey=${apiKey}`;
-
-        const options = {
+    try {
+        const response = await fetch(`https://newsapi.org/v2/everything?${params}`, {
             headers: {
                 'User-Agent': 'LaDateDuJour/2.0.0 (Discord Bot; +https://github.com/RaphTHLN/LaDateDuJour)'
-            }
-        };
-
-        https.get(url, options, (res) => {
-            let data = '';
-
-            res.on('data', (chunk) => {
-                data += chunk;
-            });
-
-            res.on('end', () => {
-                try {
-                    const parsed = JSON.parse(data);
-
-                    if (parsed.status !== 'ok') {
-                        console.warn('⚠️  Erreur NewsAPI:', parsed.message);
-                        resolve(getFallbackNews());
-                        return;
-                    }
-
-                    if (!Array.isArray(parsed.articles)) {
-                        resolve(getFallbackNews());
-                        return;
-                    }
-
-                    // Le contenu des articles est écrit par des tiers : on le nettoie avant tout usage
-                    // (prompt IA, message publié) — voir text_safety.js.
-                    const articles = parsed.articles.slice(0, 10).map(article => ({
-                        title: sanitizeInline(article?.title, 200),
-                        description: sanitizeInline(article?.description, 400),
-                        url: typeof article?.url === 'string' && /^https:\/\//i.test(article.url) ? article.url : '',
-                        source: sanitizeInline(article?.source?.name, 80) || 'Source inconnue',
-                        publishedAt: article?.publishedAt || new Date().toISOString()
-                    }));
-
-                    resolve(articles);
-                } catch (error) {
-                    console.error('Erreur parsing NewsAPI:', error.message);
-                    resolve(getFallbackNews());
-                }
-            });
-        }).on('error', (error) => {
-            console.error('Erreur requête NewsAPI:', error.message);
-            resolve(getFallbackNews());
+            },
+            // Sans limite de temps, une connexion bloquée figerait le planificateur jusqu'au redémarrage.
+            signal: AbortSignal.timeout(10000)
         });
-    });
+        const parsed = await response.json();
+
+        if (parsed.status !== 'ok') {
+            console.warn('⚠️  Erreur NewsAPI:', parsed.message);
+            return getFallbackNews();
+        }
+
+        if (!Array.isArray(parsed.articles)) {
+            return getFallbackNews();
+        }
+
+        // Le contenu des articles est écrit par des tiers : on le nettoie avant tout usage
+        // (prompt IA, message publié) — voir text_safety.js.
+        return parsed.articles.slice(0, 10).map(article => ({
+            title: sanitizeInline(article?.title, 200),
+            description: sanitizeInline(article?.description, 400),
+            url: typeof article?.url === 'string' && /^https:\/\//i.test(article.url) ? article.url : '',
+            source: sanitizeInline(article?.source?.name, 80) || 'Source inconnue',
+            publishedAt: article?.publishedAt || new Date().toISOString()
+        }));
+    } catch (error) {
+        console.error('Erreur requête NewsAPI:', error.message);
+        return getFallbackNews();
+    }
 }
 
 function getFallbackNews() {
