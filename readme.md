@@ -32,7 +32,6 @@ Un bot Discord qui envoie chaque jour un message récapitulatif avec les événe
 ### Commandes utilisateurs
 - `/recherche <sujet>` : Chercher sur Wikipedia
 - `/citation` : Obtenir une citation inspirante
-- `/tendance` : Voir les tendances du moment
 - `/archiver` : Archiver le dernier message du calendrier
 - `/anniversaire definir` : Ajouter ton anniversaire
 - `/anniversaire voir` : Voir ton anniversaire
