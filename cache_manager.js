@@ -94,21 +94,11 @@ function cleanOldCache(maxAgeHours = 24 * 30) {
     }
 }
 
-function clearCache() {
-    try {
-        db.prepare('DELETE FROM wikipedia_cache').run();
-        console.log("Cache vidé complètement");
-    } catch (error) {
-        console.error("Erreur lors du vidage du cache:", error);
-    }
-}
-
 init();
 
 module.exports = {
     getCache,
     setCache,
-    cleanOldCache,
-    clearCache
+    cleanOldCache
 };
 
