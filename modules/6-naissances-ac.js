@@ -25,7 +25,7 @@ function getVillagerBirthday(date = new Date()) {
 module.exports.getSection = async date => {
     const acBirthdays = getVillagerBirthday(date);
     const acMessage = acBirthdays.length > 0
-        ? `🎉 Sur **Animal Crossing** c'est l'anniversaire de ${acBirthdays.map(n => `- ${n}`).join(', ')}`
+        ? `🎉 Sur **Animal Crossing** c'est l'anniversaire de ${new Intl.ListFormat('fr', { type: 'conjunction' }).format(acBirthdays)}`
         : "";
     
     return acMessage
