@@ -34,16 +34,17 @@ module.exports = {
                 });
             }
 
+            // Discord refuse les textes vides : beaucoup de pages n'ont pas de description courte.
             const embed = new EmbedBuilder()
                 .setColor(0x3b82f6)
                 .setTitle(result.title)
-                .setDescription(result.description)
-                .addFields(
-                    { name: 'Extrait', value: result.extract.substring(0, 500) + (result.extract.length > 500 ? '...' : '') }
-                )
+                .setDescription(result.description || null)
                 .setURL(result.url)
                 .setThumbnail(result.image || null)
                 .setFooter({ text: 'Source: Wikipedia' });
+            if (result.extract) {
+                embed.addFields({ name: 'Extrait', value: result.extract.substring(0, 500) + (result.extract.length > 500 ? '...' : '') });
+            }
 
             return interaction.editReply({
                 embeds: [embed],

@@ -21,7 +21,7 @@ test('le rendu utilise Components v2, les séparateurs larges et les boutons sou
         { id: 'events', title: 'Événements', content: 'Contenu' }
     ]);
     assert.ok(payload.flags & MessageFlags.IsComponentsV2);
-    const children = payload.components[0].components;
+    const children = payload.components;
     const separators = children.filter(component => component.type === ComponentType.Separator);
     assert.ok(separators.length >= 2);
     assert.ok(separators.every(component => component.spacing === 2 && component.divider));

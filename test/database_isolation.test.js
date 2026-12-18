@@ -73,3 +73,11 @@ test('quitter un serveur supprime ses données uniquement', () => {
     assert.equal(db.getBirthday(9, 9, 'Z').length, 0);
     assert.equal(db.getBirthday(7, 7, 'A').length, 1, 'les autres serveurs sont intacts');
 });
+
+test('un anniversaire du 29 février est fêté le 28 les années non bissextiles', async () => {
+    const { getSection } = require('../modules/5-naissances-serveur');
+    db.addOrUpdateBirthday('F', 'bissextile', 29, 2, 2000);
+    assert.match((await getSection(new Date(2027, 1, 28, 12), { guildId: 'F' })).content, /bissextile/);
+    assert.equal(await getSection(new Date(2028, 1, 28, 12), { guildId: 'F' }), null);
+    assert.match((await getSection(new Date(2028, 1, 29, 12), { guildId: 'F' })).content, /bissextile/);
+});

@@ -110,7 +110,8 @@ const scheduler = createDailyScheduler({
     getServers: getActiveServers,
     prepare: prepareDailyContent,
     finalize: finalizeDailyContent,
-    send: sendPreparedMessage
+    send: sendPreparedMessage,
+    markSent: (server, dateKey) => configManager.markSent(server.guild_id, dateKey)
 });
 
 client.once('ready', async readyClient => {

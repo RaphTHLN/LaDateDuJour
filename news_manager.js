@@ -1,4 +1,3 @@
-const https = require('https');
 const { callGeminiAPI } = require('./gemini_helper');
 const { callOllamaAPI, isLocalAIEnabled } = require('./gemma_local_helper');
 const { newsSummarySchema, parseStructuredResponse, runAIAttemptCycle } = require('./ai_validation');
@@ -8,85 +7,52 @@ async function fetchLatestNews() {
     const apiKey = process.env.NEWS_API_KEY;
 
     if (!apiKey) {
-        console.warn('⚠️  NEWS_API_KEY non configurée dans .env. Utilisation de données de fallback.');
-        return getFallbackNews();
+        console.warn('⚠️  NEWS_API_KEY non configurée dans .env : pas d\'actualités.');
+        return [];
     }
 
-    return new Promise((resolve, reject) => {
-        const query = encodeURIComponent('France');
-        const sortBy = 'publishedAt';
-        const language = 'fr';
-        const pageSize = 10;
+    const params = new URLSearchParams({
+        q: 'France',
+        sortBy: 'publishedAt',
+        language: 'fr',
+        pageSize: '10',
+        apiKey
+    });
 
-        const url = `https://newsapi.org/v2/everything?q=${query}&sortBy=${sortBy}&language=${language}&pageSize=${pageSize}&apiKey=${apiKey}`;
-
-        const options = {
+    try {
+        const response = await fetch(`https://newsapi.org/v2/everything?${params}`, {
             headers: {
                 'User-Agent': 'LaDateDuJour/2.0.0 (Discord Bot; +https://github.com/RaphTHLN/LaDateDuJour)'
-            }
-        };
-
-        https.get(url, options, (res) => {
-            let data = '';
-
-            res.on('data', (chunk) => {
-                data += chunk;
-            });
-
-            res.on('end', () => {
-                try {
-                    const parsed = JSON.parse(data);
-
-                    if (parsed.status !== 'ok') {
-                        console.warn('⚠️  Erreur NewsAPI:', parsed.message);
-                        resolve(getFallbackNews());
-                        return;
-                    }
-
-                    if (!Array.isArray(parsed.articles)) {
-                        resolve(getFallbackNews());
-                        return;
-                    }
-
-                    // Le contenu des articles est écrit par des tiers : on le nettoie avant tout usage
-                    // (prompt IA, message publié) — voir text_safety.js.
-                    const articles = parsed.articles.slice(0, 10).map(article => ({
-                        title: sanitizeInline(article?.title, 200),
-                        description: sanitizeInline(article?.description, 400),
-                        url: typeof article?.url === 'string' && /^https:\/\//i.test(article.url) ? article.url : '',
-                        source: sanitizeInline(article?.source?.name, 80) || 'Source inconnue',
-                        publishedAt: article?.publishedAt || new Date().toISOString()
-                    }));
-
-                    resolve(articles);
-                } catch (error) {
-                    console.error('Erreur parsing NewsAPI:', error.message);
-                    resolve(getFallbackNews());
-                }
-            });
-        }).on('error', (error) => {
-            console.error('Erreur requête NewsAPI:', error.message);
-            resolve(getFallbackNews());
+            },
+            // Sans limite de temps, une connexion bloquée figerait le planificateur jusqu'au redémarrage.
+            signal: AbortSignal.timeout(10000)
         });
-    });
+        const parsed = await response.json();
+
+        if (parsed.status !== 'ok') {
+            console.warn('⚠️  Erreur NewsAPI:', parsed.message);
+            return [];
+        }
+
+        if (!Array.isArray(parsed.articles)) {
+            return [];
+        }
+
+        // Le contenu des articles est écrit par des tiers : on le nettoie avant tout usage
+        // (prompt IA, message publié) — voir text_safety.js.
+        return parsed.articles.slice(0, 10).map(article => ({
+            title: sanitizeInline(article?.title, 200),
+            description: sanitizeInline(article?.description, 400),
+            url: typeof article?.url === 'string' && /^https:\/\//i.test(article.url) ? article.url : '',
+            source: sanitizeInline(article?.source?.name, 80) || 'Source inconnue',
+            publishedAt: article?.publishedAt || new Date().toISOString()
+        }));
+    } catch (error) {
+        console.error('Erreur requête NewsAPI:', error.message);
+        return [];
+    }
 }
 
-function getFallbackNews() {
-    return [
-        {
-            title: 'Actualité France 1',
-            description: 'Une actualité générale sur la France',
-            source: 'Fallback',
-            url: '#'
-        },
-        {
-            title: 'Actualité France 2',
-            description: 'Une autre actualité générale sur la France',
-            source: 'Fallback',
-            url: '#'
-        }
-    ];
-}
 function buildFallbackSummary(articles) {
     return articles.slice(0, 5)
         .map(article => {
@@ -105,9 +71,8 @@ function finalizeSummary(summary) {
 }
 
 async function summarizeNews(articles, { fallbackAI = false, date = new Date() } = {}) {
-    if (!articles || articles.length === 0) {
-        return '❌ Aucune actualité disponible pour le moment.';
-    }
+    // Sans article réel, pas de section : on ne publie jamais de contenu inventé.
+    if (!articles || articles.length === 0) return null;
 
     if (fallbackAI) return buildFallbackSummary(articles);
 
@@ -183,11 +148,11 @@ async function getDailyNewsSection(options = {}) {
 
         const summary = await summarizeNews(articles, options);
 
-        console.log('✓ Résumé généré avec succès');
+        if (summary) console.log('✓ Résumé généré avec succès');
         return summary;
     } catch (error) {
         console.error('Erreur dans getDailyNewsSection:', error.message);
-        if (options.fallbackAI) return buildFallbackSummary(getFallbackNews());
+        if (options.fallbackAI) return null;
         throw error;
     }
 }

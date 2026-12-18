@@ -55,6 +55,7 @@ function createDailyScheduler({
     prepare,
     finalize,
     send,
+    markSent = () => {},
     now = () => new Date(),
     intervalMs = 30000
 }) {
@@ -90,7 +91,8 @@ function createDailyScheduler({
 
                 if (isSendWindow(parts)) {
                     const targetKey = calendarKey(parts);
-                    const unsentServers = group.servers.filter(server => !sent.has(`${server.guild_id}:${targetKey}`));
+                    const unsentServers = group.servers.filter(server =>
+                        server.last_sent !== targetKey && !sent.has(`${server.guild_id}:${targetKey}`));
                     if (!unsentServers.length) continue;
                     let preparation = preparations.get(targetKey);
                     if (!preparation) preparation = await prepare(dateFromCalendarKey(targetKey), null, { fallbackAI: true });
@@ -101,6 +103,7 @@ function createDailyScheduler({
                         try {
                             await send(server, sections, preparation.date);
                             sent.add(sentKey);
+                            markSent(server, targetKey);
                         } catch (error) {
                             console.error(`Erreur lors de l'envoi au serveur ${server.guild_id}:`, error);
                         }

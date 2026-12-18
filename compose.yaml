@@ -4,6 +4,8 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    # .env is kept out of the image (.dockerignore): pass it at runtime instead.
+    env_file: .env
     volumes:
       # Keeps SQLite configuration, cache and birthdays across redeployments.
       - ladatedujour-data:/app/data

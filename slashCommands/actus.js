@@ -20,22 +20,6 @@ module.exports = {
                         .setDescription('Le canal où publier les actualités')
                         .setRequired(true)
                 )
-                .addIntegerOption(option =>
-                    option
-                        .setName('heure')
-                        .setDescription('L\'heure de publication (0-23)')
-                        .setRequired(false)
-                        .setMinValue(0)
-                        .setMaxValue(23)
-                )
-                .addIntegerOption(option =>
-                    option
-                        .setName('minute')
-                        .setDescription('Les minutes de publication (0-59)')
-                        .setRequired(false)
-                        .setMinValue(0)
-                        .setMaxValue(59)
-                )
         )
         .addSubcommand(subcommand =>
             subcommand
@@ -72,8 +56,6 @@ module.exports = {
         try {
             if (subcommand === 'configurer') {
                 const channel = interaction.options.getChannel('canal');
-                const hour = interaction.options.getInteger('heure') ?? 8;
-                const minute = interaction.options.getInteger('minute') ?? 0;
 
                 if (!channel.permissionsFor(interaction.client.user).has('SendMessages')) {
                     return interaction.reply({
@@ -82,13 +64,12 @@ module.exports = {
                     });
                 }
 
-                const success = newsConfig.setNewsConfig(guildId, channel.id, hour, minute, true);
+                const success = newsConfig.setNewsConfig(guildId, channel.id, true);
 
                 if (success) {
                     return interaction.reply({
                         content: `✅ **Configuration des actualités mise à jour!**\n\n` +
                             `📍 Canal: <#${channel.id}>\n` +
-                            `🕐 Heure: \`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}\`\n` +
                             `✓ Actualités: Activées`,
                         flags: MessageFlags.Ephemeral
                     });
@@ -117,7 +98,6 @@ module.exports = {
                 return interaction.reply({
                     content: `📋 **Configuration des actualités du serveur**\n\n` +
                         `📍 Canal: ${channelName}\n` +
-                        `🕐 Heure de publication: \`${String(config.post_hour).padStart(2, '0')}:${String(config.post_minute).padStart(2, '0')}\`\n` +
                         `📊 État: ${status}`,
                     flags: MessageFlags.Ephemeral
                 });
@@ -177,6 +157,9 @@ module.exports = {
                 try {
                     const channel = await interaction.client.channels.fetch(config.channel_id);
                     const newsContent = await newsManager.getDailyNewsSection();
+                    if (!newsContent) {
+                        return interaction.editReply({ content: '⚠️ Aucune actualité disponible pour le moment.' });
+                    }
 
                     await channel.send(newsContent);
 

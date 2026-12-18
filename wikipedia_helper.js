@@ -1,19 +1,13 @@
-const https = require('https');
+// Sans limite de temps, une connexion bloquée figerait le planificateur jusqu'au redémarrage.
+const REQUEST_TIMEOUT_MS = 10000;
 
-function makeWikipediaRequest(url) {
-    return new Promise((resolve, reject) => {
-        https.get(url, { headers: { 'User-Agent': 'LaDateDuJour-Bot/1.0' } }, (res) => {
-            let data = '';
-            res.on('data', chunk => data += chunk);
-            res.on('end', () => {
-                try {
-                    resolve(JSON.parse(data));
-                } catch (e) {
-                    reject(new Error('Failed to parse Wikipedia response'));
-                }
-            });
-        }).on('error', reject);
+async function makeWikipediaRequest(url) {
+    const response = await fetch(url, {
+        headers: { 'User-Agent': 'LaDateDuJour-Bot/1.0' },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
+    if (!response.ok) throw new Error(`Wikipedia a répondu ${response.status}`);
+    return response.json();
 }
 
 async function getOnThisDay(date, type) {

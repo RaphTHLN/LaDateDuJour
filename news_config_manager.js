@@ -41,24 +41,19 @@ function getNewsConfig(guildId) {
     }
 }
 
-function setNewsConfig(guildId, channelId, postHour = 8, postMinute = 0, enabled = true) {
+// post_hour / post_minute restent dans la table (anciennes lignes) mais ne sont plus utilisés.
+function setNewsConfig(guildId, channelId, enabled = true) {
     try {
-        // Validation de l'heure
-        if (postHour < 0 || postHour > 23) postHour = 8;
-        if (postMinute < 0 || postMinute > 59) postMinute = 0;
-
         const stmt = db.prepare(`
-            INSERT INTO news_config (guild_id, channel_id, post_hour, post_minute, enabled)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO news_config (guild_id, channel_id, enabled)
+            VALUES (?, ?, ?)
             ON CONFLICT(guild_id) DO UPDATE SET
                 channel_id = excluded.channel_id,
-                post_hour = excluded.post_hour,
-                post_minute = excluded.post_minute,
                 enabled = excluded.enabled,
                 updated_at = CURRENT_TIMESTAMP
         `);
 
-        stmt.run(guildId, channelId, postHour, postMinute, enabled ? 1 : 0);
+        stmt.run(guildId, channelId, enabled ? 1 : 0);
         console.log(`✓ Config actualités mise à jour pour ${guildId}`);
         return true;
     } catch (error) {
@@ -79,34 +74,6 @@ function toggleNewsEnabled(guildId, enabled) {
     }
 }
 
-function setNewsChannel(guildId, channelId) {
-    try {
-        const stmt = db.prepare('UPDATE news_config SET channel_id = ? WHERE guild_id = ?');
-        stmt.run(channelId, guildId);
-        console.log(`✓ Channel actualités changé pour ${guildId}`);
-        return true;
-    } catch (error) {
-        console.error("Erreur setNewsChannel:", error);
-        return false;
-    }
-}
-
-function setNewsTime(guildId, hour, minute = 0) {
-    try {
-        // Validation
-        if (hour < 0 || hour > 23) throw new Error("L'heure doit être entre 0 et 23");
-        if (minute < 0 || minute > 59) throw new Error("Les minutes doivent être entre 0 et 59");
-
-        const stmt = db.prepare('UPDATE news_config SET post_hour = ?, post_minute = ? WHERE guild_id = ?');
-        stmt.run(hour, minute, guildId);
-        console.log(`✓ Heure de publication changée: ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
-        return true;
-    } catch (error) {
-        console.error("Erreur setNewsTime:", error);
-        return false;
-    }
-}
-
 function getEnabledNewsServers() {
     try {
         const stmt = db.prepare('SELECT * FROM news_config WHERE enabled = 1');
@@ -123,7 +90,5 @@ module.exports = {
     getNewsConfig,
     setNewsConfig,
     toggleNewsEnabled,
-    setNewsChannel,
-    setNewsTime,
     getEnabledNewsServers
 };
