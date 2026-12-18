@@ -1,5 +1,3 @@
-const { getCache, setCache } = require('../cache_manager');
-
 const festivitiesDatabase = {
     "1-1": ["Jour de l'an", "Journée mondiale de la paix"],
     "6-1": ["Jour des Rois", "Épiphanie"],
@@ -59,36 +57,7 @@ const festivitiesDatabase = {
 };
 
 module.exports.getSection = async date => {
-    try {
-        const jour = date.getDate();
-        const mois = date.getMonth() + 1;
-        const dateKey = `${jour}-${mois}`;
-
-        let fetes = getCache(jour, mois, 'celebrations');
-
-        if (!fetes) {
-            console.log('Récupération des fêtes depuis la base de données...');
-
-            const festivities = festivitiesDatabase[dateKey] || [];
-
-            fetes = festivities.map(text => ({ text }));
-
-            if (fetes.length > 0) {
-                setCache(jour, mois, 'celebrations', fetes);
-            }
-        }
-
-        if (fetes.length === 0) {
-            return null;
-        }
-
-        const topFetes = fetes
-            .map(fete => `${fete.text}`)
-            .join('\n');
-
-        return { id: 'celebrations', title: 'Fêtes et Journées Internationales', content: topFetes };
-    } catch (error) {
-        console.error('Erreur dans le module fêtes:', error);
-        return null;
-    }
+    const fetes = festivitiesDatabase[`${date.getDate()}-${date.getMonth() + 1}`] || [];
+    if (fetes.length === 0) return null;
+    return { id: 'celebrations', title: 'Fêtes et Journées Internationales', content: fetes.join('\n') };
 };
