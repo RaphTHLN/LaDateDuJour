@@ -98,6 +98,8 @@ module.exports = {
                     const dateString = event.annee ? `${event.jour}/${event.mois}/${event.annee}` : `${event.jour}/${event.mois}`;
                     response += ` (${event.id}) - ${dateString} : ${event.description}\n`;
                 }
+                // Limite Discord : 2000 caractères par message.
+                if (response.length > 2000) response = `${response.slice(0, 1999)}…`;
                 return interaction.reply({ content: response });
             } else {
                 return interaction.reply({ content: "Tu n'as pas encore enregistré d'événements. Utilise `/evenement definir`.", flags: MessageFlags.Ephemeral });
