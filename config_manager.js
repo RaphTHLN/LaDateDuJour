@@ -25,6 +25,12 @@ function init() {
             );
         `).run();
 
+        // Date (AAAA-MM-JJ) du dernier message envoyé : un redémarrage après minuit ne renvoie pas le message.
+        const columns = db.prepare('PRAGMA table_info(servers)').all();
+        if (!columns.some(column => column.name === 'last_sent')) {
+            db.prepare('ALTER TABLE servers ADD COLUMN last_sent TEXT').run();
+        }
+
         console.log("Config database initialisée avec succès.");
     } catch (error) {
         console.error("Erreur lors de l'initialisation du config :", error);
@@ -95,6 +101,11 @@ function enableServer(guildId) {
 }
 
 
+function markSent(guildId, dateKey) {
+    db.prepare('UPDATE servers SET last_sent = ? WHERE guild_id = ?').run(dateKey, guildId);
+}
+
+
 function deleteServer(guildId) {
     try {
         const stmt = db.prepare('DELETE FROM servers WHERE guild_id = ?');
@@ -113,5 +124,6 @@ module.exports = {
     getAllActiveServers,
     disableServer,
     enableServer,
+    markSent,
     deleteServer
 };

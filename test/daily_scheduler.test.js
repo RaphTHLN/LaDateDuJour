@@ -145,3 +145,23 @@ test('un envoi échoué ne bloque pas les autres serveurs et peut être retenté
         console.error = originalConsoleError;
     }
 });
+
+test('après un redémarrage, un serveur déjà servi aujourd’hui ne reçoit rien', async () => {
+    const marked = [];
+    let sends = 0;
+    const scheduler = createDailyScheduler({
+        getServers: () => [
+            { guild_id: 'deja-servi', timezone: 'UTC', last_sent: '2026-08-22' },
+            { guild_id: 'a-servir', timezone: 'UTC', last_sent: '2026-08-21' }
+        ],
+        now: () => new Date('2026-08-22T00:10:00.000Z'),
+        prepare: async date => ({ date, pending: new Set(), sections: new Map(), lastCycleAt: new Date() }),
+        finalize: async () => [],
+        send: async () => { sends += 1; },
+        markSent: (server, dateKey) => marked.push(`${server.guild_id}:${dateKey}`)
+    });
+
+    await scheduler.tick();
+    assert.equal(sends, 1);
+    assert.deepEqual(marked, ['a-servir:2026-08-22']);
+});
