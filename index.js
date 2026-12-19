@@ -14,6 +14,7 @@ const database = require('./database_manager');
 const { updateBirthdayRole } = require('./birthday_role');
 const { getDailyWeather } = require('./weather_helper');
 const { getServerAnniversaryLine } = require('./server_anniversary');
+const { sendInParts } = require('./send_in_parts');
 const { normalizeTimeZone } = require('./daily_scheduler');
 const { buildDailyMessages } = require('./daily_renderer');
 const {
@@ -112,10 +113,8 @@ async function sendPreparedMessage(server, sections, date) {
         showWeather: !hasCity && !disabled.has('weather')
     });
 
-    for (const [index, payload] of payloads.entries()) {
-        await channel.send(payload);
-        console.log(`Message ${index + 1}/${payloads.length} envoyé dans ${server.channel_id}`);
-    }
+    const dayKey = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+    await sendInParts(channel, payloads, `${server.guild_id}:${dayKey}`);
 
     await applyBirthdayRole(server, date);
 }
