@@ -9,6 +9,7 @@ const {
 } = require('discord.js');
 const commandManager = require('./command_manager');
 const configManager = require('./config_manager');
+const newsConfig = require('./news_config_manager');
 const { buildDailyMessages } = require('./daily_renderer');
 const {
     finalizeDailyContent,
@@ -57,6 +58,8 @@ async function sendPreparedMessage(server, sections, date) {
     // pour qu'un serveur ne reçoive jamais le contenu d'un autre.
     const guildSections = await resolveGuildSections(sections, date, server.guild_id);
     const disabled = configManager.getDisabledSections(server);
+    // /actus desactiver masque aussi les actus du message quotidien.
+    if (newsConfig.getNewsConfig(server.guild_id)?.enabled === 0) disabled.add('news');
 
     const payloads = buildDailyMessages({
         sections: guildSections.filter(section => !disabled.has(section.id)),
