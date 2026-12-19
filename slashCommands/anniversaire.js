@@ -1,7 +1,29 @@
 const { SlashCommandBuilder, Interaction, MessageFlags, InteractionContextType, ApplicationIntegrationType } = require('discord.js');
 const db = require('../database_manager.js');
+const configManager = require('../config_manager');
+const { getZonedParts, normalizeTimeZone } = require('../daily_scheduler');
+
+const UPCOMING_DAYS = 7;
+
+// Anniversaires des 7 prochains jours, à partir de la date du jour dans le fuseau du serveur.
+function listUpcomingBirthdays(guildId, now = new Date()) {
+    const timeZone = normalizeTimeZone(configManager.getServer(guildId)?.timezone || 'Europe/Paris');
+    const today = getZonedParts(now, timeZone);
+    const lines = [];
+    for (let offset = 0; offset < UPCOMING_DAYS; offset++) {
+        const date = new Date(today.year, today.month - 1, today.day + offset, 12);
+        const birthdays = db.getBirthdaysOn(date, guildId);
+        if (!birthdays.length) continue;
+        const label = offset === 0 ? "Aujourd'hui"
+            : offset === 1 ? 'Demain'
+            : date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+        lines.push(`- **${label}** : ${birthdays.map(b => `<@${b.user_id}>`).join(', ')}`);
+    }
+    return lines;
+}
 
 module.exports = {
+    listUpcomingBirthdays,
     enabled: true,
     data: new SlashCommandBuilder()
         .setName('anniversaire')
@@ -38,6 +60,10 @@ module.exports = {
             subcommand
                 .setName('supprimer')
                 .setDescription('Supprime ton anniversaire de la base de données.'))
+        .addSubcommand(subcommand =>
+            subcommand
+                .setName('prochains')
+                .setDescription('Affiche les anniversaires des 7 prochains jours sur ce serveur.'))
         .addSubcommand(subcommand =>
             subcommand
                 .setName('chercher')
@@ -115,6 +141,15 @@ module.exports = {
                 console.error(error);
                 return interaction.reply({ content: "Une erreur est survenue lors de la suppression de ton anniversaire.", flags: MessageFlags.Ephemeral });
             }
+        }
+
+        if (subcommand === 'prochains') {
+            const lines = listUpcomingBirthdays(guildId);
+            let content = lines.length
+                ? `🎂 Anniversaires des ${UPCOMING_DAYS} prochains jours :\n${lines.join('\n')}`
+                : `Aucun anniversaire dans les ${UPCOMING_DAYS} prochains jours.`;
+            if (content.length > 2000) content = `${content.slice(0, 1999)}…`;
+            return interaction.reply({ content, allowedMentions: { parse: [] }, flags: MessageFlags.Ephemeral });
         }
 
         if (subcommand === 'chercher') {

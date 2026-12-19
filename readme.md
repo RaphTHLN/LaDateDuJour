@@ -37,6 +37,7 @@ Un bot Discord qui envoie chaque jour un message récapitulatif avec les événe
 - `/anniversaire voir` : Voir ton anniversaire
 - `/anniversaire supprimer` : Supprimer ton anniversaire
 - `/anniversaire chercher` : Chercher un anniversaire par jour/mois
+- `/anniversaire prochains` : Voir les anniversaires des 7 prochains jours sur le serveur
 
 ### Commandes administrateur
 - `/configurer canal` : Définir le canal d'envoi des messages
