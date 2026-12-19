@@ -116,7 +116,7 @@ module.exports = {
                 newsConfig.toggleNewsEnabled(guildId, true);
 
                 return interaction.reply({
-                    content: '✅ **Actualités activées pour ce serveur!**',
+                    content: '✅ **Actualités activées pour ce serveur!** Elles apparaissent dans le message quotidien, sauf si la section est masquée avec `/configurer sections`.',
                     flags: MessageFlags.Ephemeral
                 });
             }
@@ -134,7 +134,7 @@ module.exports = {
                 newsConfig.toggleNewsEnabled(guildId, false);
 
                 return interaction.reply({
-                    content: '❌ **Actualités désactivées pour ce serveur.**',
+                    content: '❌ **Actualités désactivées pour ce serveur.** Elles n’apparaissent plus dans le message quotidien.',
                     flags: MessageFlags.Ephemeral
                 });
             }
