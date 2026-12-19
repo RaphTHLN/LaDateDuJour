@@ -36,6 +36,20 @@ module.exports = {
                         .setRequired(true)))
         .addSubcommand(subcommand =>
             subcommand
+                .setName('sections')
+                .setDescription('Afficher ou masquer une section du message quotidien')
+                .addStringOption(option =>
+                    option.setName('section')
+                        .setDescription('La section à modifier')
+                        .setRequired(true)
+                        .addChoices(...Object.entries(configManager.OPTIONAL_SECTIONS)
+                            .map(([value, name]) => ({ name, value }))))
+                .addBooleanOption(option =>
+                    option.setName('afficher')
+                        .setDescription('Afficher (vrai) ou masquer (faux) cette section')
+                        .setRequired(true)))
+        .addSubcommand(subcommand =>
+            subcommand
                 .setName('voir')
                 .setDescription('Affiche la configuration actuelle'))
         .addSubcommand(subcommand =>
@@ -152,6 +166,24 @@ module.exports = {
             });
         }
 
+        if (subcommand === 'sections') {
+            const server = configManager.getServer(guildId);
+            if (!server) {
+                return interaction.reply({
+                    content: '❌ Aucun canal n’est configuré. Utilisez `/configurer canal` d’abord.',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const section = interaction.options.getString('section');
+            const afficher = interaction.options.getBoolean('afficher');
+            configManager.setSectionEnabled(guildId, section, afficher);
+            return interaction.reply({
+                content: `✅ Section **${configManager.OPTIONAL_SECTIONS[section]}** ${afficher ? 'affichée' : 'masquée'} dans le message quotidien.`,
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
         if (subcommand === 'voir') {
             const server = configManager.getServer(guildId);
 
@@ -170,6 +202,12 @@ module.exports = {
                     { name: 'Rôle', value: server.role_id ? `<@&${server.role_id}>` : 'Aucun', inline: true },
                     { name: 'Fuseau horaire', value: server.timezone || 'Europe/Paris', inline: true },
                     { name: 'Statut', value: server.enabled ? '✅ Actif' : '❌ Inactif', inline: true },
+                    {
+                        name: 'Sections masquées',
+                        value: [...configManager.getDisabledSections(server)]
+                            .map(id => configManager.OPTIONAL_SECTIONS[id] || id).join(', ') || 'Aucune',
+                        inline: false
+                    },
                     { name: 'Configuré le', value: `<t:${Math.floor(new Date(server.created_at).getTime() / 1000)}:f>`, inline: false }
                 )
                 .setFooter({ text: 'Configuration du serveur' });

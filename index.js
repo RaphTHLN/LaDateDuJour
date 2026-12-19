@@ -56,12 +56,14 @@ async function sendPreparedMessage(server, sections, date) {
     // Les sections propres à un serveur (ex. événements du serveur) sont résolues ici,
     // pour qu'un serveur ne reçoive jamais le contenu d'un autre.
     const guildSections = await resolveGuildSections(sections, date, server.guild_id);
+    const disabled = configManager.getDisabledSections(server);
 
     const payloads = buildDailyMessages({
-        sections: guildSections,
+        sections: guildSections.filter(section => !disabled.has(section.id)),
         date,
         roleId: server.role_id,
-        botUserId: client.user.id
+        botUserId: client.user.id,
+        showWeather: !disabled.has('weather')
     });
 
     for (const [index, payload] of payloads.entries()) {
