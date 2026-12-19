@@ -46,7 +46,9 @@ function init() {
             disabled_sections: "TEXT NOT NULL DEFAULT ''",
             birthday_role_id: 'TEXT',
             // Membres qui ont reçu le rôle d'anniversaire, pour le leur retirer ensuite.
-            birthday_role_holders: "TEXT NOT NULL DEFAULT ''"
+            birthday_role_holders: "TEXT NOT NULL DEFAULT ''",
+            // Heure locale d'envoi du message quotidien (0 = minuit).
+            send_hour: 'INTEGER NOT NULL DEFAULT 0'
         };
         const existing = new Set(db.prepare('PRAGMA table_info(servers)').all().map(column => column.name));
         for (const [name, definition] of Object.entries(addedColumns)) {
@@ -154,6 +156,11 @@ function setBirthdayRole(guildId, roleId) {
 }
 
 
+function setSendHour(guildId, hour) {
+    db.prepare('UPDATE servers SET send_hour = ? WHERE guild_id = ?').run(hour, guildId);
+}
+
+
 function markSent(guildId, dateKey) {
     db.prepare('UPDATE servers SET last_sent = ? WHERE guild_id = ?').run(dateKey, guildId);
 }
@@ -178,6 +185,7 @@ module.exports = {
     getBirthdayRoleHolders,
     setBirthdayRoleHolders,
     setBirthdayRole,
+    setSendHour,
     addOrUpdateServer,
     getServer,
     getAllActiveServers,

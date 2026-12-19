@@ -152,7 +152,7 @@ client.once('ready', async readyClient => {
         await sendDailyMessageManually();
     } else {
         scheduler.start();
-        console.log('Planificateur quotidien démarré (préparation locale à 23 h, envoi à minuit).');
+        console.log('Planificateur quotidien démarré (préparation l’heure d’avant, envoi à l’heure de chaque serveur).');
     }
 });
 

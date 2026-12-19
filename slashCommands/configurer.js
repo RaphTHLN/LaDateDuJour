@@ -36,6 +36,16 @@ module.exports = {
                         .setRequired(false)))
         .addSubcommand(subcommand =>
             subcommand
+                .setName('heure')
+                .setDescription('Heure locale d’envoi du message quotidien (0 = minuit)')
+                .addIntegerOption(option =>
+                    option.setName('heure')
+                        .setDescription('Heure d’envoi, de 0 à 23')
+                        .setRequired(true)
+                        .setMinValue(0)
+                        .setMaxValue(23)))
+        .addSubcommand(subcommand =>
+            subcommand
                 .setName('fuseau')
                 .setDescription('Définir le fuseau horaire IANA du serveur')
                 .addStringOption(option =>
@@ -183,6 +193,23 @@ module.exports = {
             });
         }
 
+        if (subcommand === 'heure') {
+            const server = configManager.getServer(guildId);
+            if (!server) {
+                return interaction.reply({
+                    content: '❌ Aucun canal n’est configuré. Utilisez `/configurer canal` d’abord.',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const hour = interaction.options.getInteger('heure');
+            configManager.setSendHour(guildId, hour);
+            return interaction.reply({
+                content: `✅ Le message quotidien sera envoyé à ${hour} h (fuseau \`${server.timezone || 'Europe/Paris'}\`).`,
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
         if (subcommand === 'fuseau') {
             const timezone = interaction.options.getString('timezone');
             const server = configManager.getServer(guildId);
@@ -245,6 +272,7 @@ module.exports = {
                     { name: 'Rôle', value: server.role_id ? `<@&${server.role_id}>` : 'Aucun', inline: true },
                     { name: 'Rôle d’anniversaire', value: server.birthday_role_id ? `<@&${server.birthday_role_id}>` : 'Aucun', inline: true },
                     { name: 'Fuseau horaire', value: server.timezone || 'Europe/Paris', inline: true },
+                    { name: 'Heure d’envoi', value: `${server.send_hour ?? 0} h`, inline: true },
                     { name: 'Statut', value: server.enabled ? '✅ Actif' : '❌ Inactif', inline: true },
                     {
                         name: 'Sections masquées',

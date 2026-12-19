@@ -165,3 +165,28 @@ test('après un redémarrage, un serveur déjà servi aujourd’hui ne reçoit r
     assert.equal(sends, 1);
     assert.deepEqual(marked, ['a-servir:2026-08-22']);
 });
+
+test('un serveur réglé sur 8 h prépare à 7 h et reçoit le message du jour à 8 h', async () => {
+    let current = new Date('2026-08-22T00:30:00.000Z');
+    const prepared = [];
+    const sent = [];
+    const scheduler = createDailyScheduler({
+        getServers: () => [{ guild_id: 'matin', timezone: 'UTC', send_hour: 8 }],
+        now: () => current,
+        prepare: async date => {
+            prepared.push(date.getDate());
+            return { date, pending: new Set(), sections: new Map(), lastCycleAt: new Date() };
+        },
+        finalize: async () => [],
+        send: async (server, sections, date) => { sent.push(date.getDate()); }
+    });
+
+    await scheduler.tick();
+    assert.deepEqual([prepared, sent], [[], []], 'rien à minuit');
+    current = new Date('2026-08-22T07:15:00.000Z');
+    await scheduler.tick();
+    assert.deepEqual(prepared, [22], 'préparation du jour même à 7 h');
+    current = new Date('2026-08-22T08:05:00.000Z');
+    await scheduler.tick();
+    assert.deepEqual(sent, [22]);
+});
