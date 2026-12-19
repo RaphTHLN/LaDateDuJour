@@ -37,11 +37,15 @@ Un bot Discord qui envoie chaque jour un message récapitulatif avec les événe
 - `/anniversaire voir` : Voir ton anniversaire
 - `/anniversaire supprimer` : Supprimer ton anniversaire
 - `/anniversaire chercher` : Chercher un anniversaire par jour/mois
+- `/anniversaire prochains` : Voir les anniversaires des 7 prochains jours sur le serveur
 
 ### Commandes administrateur
 - `/configurer canal` : Définir le canal d'envoi des messages
 - `/configurer role` : Définir le rôle à mentionner
-- `/configurer fuseau <timezone>` : Définir le fuseau IANA utilisé pour la préparation à 23 h et l'envoi à minuit
+- `/configurer role-anniversaire [role]` : Rôle donné aux membres le jour de leur anniversaire (sans rôle : désactivé)
+- `/configurer fuseau <timezone>` : Définir le fuseau IANA utilisé pour l'heure d'envoi (défaut : Europe/Paris)
+- `/configurer heure <0-23>` : Heure locale d'envoi du message quotidien (défaut : minuit, préparation l'heure d'avant)
+- `/configurer ville [nom]` : Ville de la météo du message quotidien, via Open-Meteo (sans nom : image météo France)
 - `/configurer voir` : Afficher la configuration du serveur
 - `/configurer sections <section> <afficher>` : Afficher ou masquer une section du message quotidien (événements, naissances, décès, fêtes, actualités, météo…)
 - `/configurer activer` : Activer les envois pour ce serveur

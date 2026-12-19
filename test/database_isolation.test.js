@@ -81,3 +81,16 @@ test('un anniversaire du 29 février est fêté le 28 les années non bissextile
     assert.equal(await getSection(new Date(2028, 1, 28, 12), { guildId: 'F' }), null);
     assert.match((await getSection(new Date(2028, 1, 29, 12), { guildId: 'F' })).content, /bissextile/);
 });
+
+test('/anniversaire prochains liste les 7 prochains jours du serveur uniquement', () => {
+    const { listUpcomingBirthdays } = require('../slashCommands/anniversaire');
+    db.addOrUpdateBirthday('U', 'jour-meme', 26, 2, null);
+    db.addOrUpdateBirthday('U', 'bissextile', 29, 2, 1996);
+    db.addOrUpdateBirthday('U', 'trop-loin', 6, 3, null);
+    db.addOrUpdateBirthday('V', 'autre-serveur', 27, 2, null);
+
+    const lines = listUpcomingBirthdays('U', new Date('2027-02-26T10:00:00Z'));
+    assert.equal(lines.length, 2);
+    assert.match(lines[0], /Aujourd'hui.*<@jour-meme>/);
+    assert.match(lines[1], /28 février.*<@bissextile>/, 'le 29 février est fêté le 28 en 2027');
+});

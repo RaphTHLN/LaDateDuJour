@@ -27,14 +27,26 @@ function dateFromCalendarKey(key) {
     return new Date(year, month - 1, day, 12, 0, 0, 0);
 }
 
-function isPreparationWindow(parts) {
-    return parts.hour === 23;
+// La préparation a lieu l'heure qui précède l'envoi (23 h pour un envoi à minuit).
+function isPreparationWindow(parts, sendHour = 0) {
+    return parts.hour === (sendHour + 23) % 24;
 }
 
-function isSendWindow(parts) {
-    // Toute la première heure sert de fenêtre de rattrapage en cas de démarrage
+function isSendWindow(parts, sendHour = 0) {
+    // Toute l'heure d'envoi sert de fenêtre de rattrapage en cas de démarrage
     // tardif ou de préparation encore active au changement de minute.
-    return parts.hour === 0;
+    // shortcut: une heure sautée par le passage à l'heure d'été (2 h en Europe fin mars)
+    // n'envoie rien ce jour-là ; à gérer si des serveurs choisissent cette heure.
+    return parts.hour === sendHour;
+}
+
+// Un envoi à minuit se prépare la veille ; à toute autre heure, le jour même.
+function preparationTargetKey(parts, sendHour) {
+    return sendHour === 0 ? nextCalendarKey(parts) : calendarKey(parts);
+}
+
+function normalizeSendHour(value) {
+    return Number.isInteger(value) && value >= 0 && value <= 23 ? value : 0;
 }
 
 function shouldRetry(lastCycleAt, now) {
@@ -72,16 +84,17 @@ function createDailyScheduler({
             const groups = new Map();
             for (const server of getServers()) {
                 const timeZone = normalizeTimeZone(server.timezone || 'Europe/Paris');
-                const key = `${timeZone}:${calendarKey(getZonedParts(instant, timeZone))}`;
-                const group = groups.get(key) || { timeZone, servers: [] };
+                const sendHour = normalizeSendHour(server.send_hour);
+                const key = `${timeZone}:${sendHour}:${calendarKey(getZonedParts(instant, timeZone))}`;
+                const group = groups.get(key) || { timeZone, sendHour, servers: [] };
                 group.servers.push(server);
                 groups.set(key, group);
             }
 
             for (const group of groups.values()) {
                 const parts = getZonedParts(instant, group.timeZone);
-                if (isPreparationWindow(parts)) {
-                    const targetKey = nextCalendarKey(parts);
+                if (isPreparationWindow(parts, group.sendHour)) {
+                    const targetKey = preparationTargetKey(parts, group.sendHour);
                     const existing = preparations.get(targetKey);
                     if (!existing || (existing.pending.size && shouldRetry(existing.lastCycleAt, instant))) {
                         const result = await prepare(dateFromCalendarKey(targetKey), existing || null);
@@ -89,7 +102,7 @@ function createDailyScheduler({
                     }
                 }
 
-                if (isSendWindow(parts)) {
+                if (isSendWindow(parts, group.sendHour)) {
                     const targetKey = calendarKey(parts);
                     const unsentServers = group.servers.filter(server =>
                         server.last_sent !== targetKey && !sent.has(`${server.guild_id}:${targetKey}`));
@@ -138,6 +151,7 @@ module.exports = {
     isPreparationWindow,
     isSendWindow,
     nextCalendarKey,
+    normalizeSendHour,
     normalizeTimeZone,
     shouldRetry
 };

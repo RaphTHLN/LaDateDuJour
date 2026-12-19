@@ -38,14 +38,25 @@ function init() {
             );
         `).run();
 
-        // Date (AAAA-MM-JJ) du dernier message envoyé : un redémarrage après minuit ne renvoie pas le message.
-        const columns = db.prepare('PRAGMA table_info(servers)').all();
-        if (!columns.some(column => column.name === 'last_sent')) {
-            db.prepare('ALTER TABLE servers ADD COLUMN last_sent TEXT').run();
-        }
-        // On stocke les sections masquées : une nouvelle section est donc active par défaut partout.
-        if (!columns.some(column => column.name === 'disabled_sections')) {
-            db.prepare("ALTER TABLE servers ADD COLUMN disabled_sections TEXT NOT NULL DEFAULT ''").run();
+        // Colonnes ajoutées après coup : créées au démarrage si la base est plus ancienne.
+        const addedColumns = {
+            // Date (AAAA-MM-JJ) du dernier message envoyé : un redémarrage après minuit ne renvoie pas le message.
+            last_sent: 'TEXT',
+            // On stocke les sections masquées : une nouvelle section est donc active par défaut partout.
+            disabled_sections: "TEXT NOT NULL DEFAULT ''",
+            birthday_role_id: 'TEXT',
+            // Membres qui ont reçu le rôle d'anniversaire, pour le leur retirer ensuite.
+            birthday_role_holders: "TEXT NOT NULL DEFAULT ''",
+            // Heure locale d'envoi du message quotidien (0 = minuit).
+            send_hour: 'INTEGER NOT NULL DEFAULT 0',
+            // Ville de la météo locale (sans ville : image météo France).
+            weather_city: 'TEXT',
+            weather_lat: 'REAL',
+            weather_lon: 'REAL'
+        };
+        const existing = new Set(db.prepare('PRAGMA table_info(servers)').all().map(column => column.name));
+        for (const [name, definition] of Object.entries(addedColumns)) {
+            if (!existing.has(name)) db.prepare(`ALTER TABLE servers ADD COLUMN ${name} ${definition}`).run();
         }
 
         console.log("Config database initialisée avec succès.");
@@ -133,6 +144,34 @@ function setSectionEnabled(guildId, sectionId, enabled) {
 }
 
 
+function getBirthdayRoleHolders(server) {
+    return (server?.birthday_role_holders || '').split(',').filter(Boolean);
+}
+
+
+function setBirthdayRoleHolders(guildId, userIds) {
+    db.prepare('UPDATE servers SET birthday_role_holders = ? WHERE guild_id = ?').run(userIds.join(','), guildId);
+}
+
+
+// Changer de rôle repart d'une liste de porteurs vide : l'appelant retire l'ancien rôle.
+function setBirthdayRole(guildId, roleId) {
+    db.prepare("UPDATE servers SET birthday_role_id = ?, birthday_role_holders = '' WHERE guild_id = ?").run(roleId, guildId);
+}
+
+
+function setSendHour(guildId, hour) {
+    db.prepare('UPDATE servers SET send_hour = ? WHERE guild_id = ?').run(hour, guildId);
+}
+
+
+// place : { name, latitude, longitude } renvoyé par le géocodage, ou null pour revenir à la météo France.
+function setWeatherCity(guildId, place) {
+    db.prepare('UPDATE servers SET weather_city = ?, weather_lat = ?, weather_lon = ? WHERE guild_id = ?')
+        .run(place?.name ?? null, place?.latitude ?? null, place?.longitude ?? null, guildId);
+}
+
+
 function markSent(guildId, dateKey) {
     db.prepare('UPDATE servers SET last_sent = ? WHERE guild_id = ?').run(dateKey, guildId);
 }
@@ -154,6 +193,11 @@ module.exports = {
     OPTIONAL_SECTIONS,
     getDisabledSections,
     setSectionEnabled,
+    getBirthdayRoleHolders,
+    setBirthdayRoleHolders,
+    setBirthdayRole,
+    setSendHour,
+    setWeatherCity,
     addOrUpdateServer,
     getServer,
     getAllActiveServers,

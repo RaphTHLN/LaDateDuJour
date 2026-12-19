@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, ChannelType, MessageFlags, EmbedBuilder, PermissionFlagsBits, InteractionContextType, ApplicationIntegrationType } = require('discord.js');
 const configManager = require('../config_manager');
+const { geocodeCity } = require('../weather_helper');
 
 module.exports = {
     enabled: true,
@@ -25,6 +26,33 @@ module.exports = {
                 .addRoleOption(option =>
                     option.setName('role')
                         .setDescription('Le rôle à mentionner')
+                        .setRequired(false)))
+        .addSubcommand(subcommand =>
+            subcommand
+                .setName('role-anniversaire')
+                .setDescription('Rôle donné aux membres le jour de leur anniversaire (vide pour désactiver)')
+                .addRoleOption(option =>
+                    option.setName('role')
+                        .setDescription('Le rôle à donner pendant la journée')
+                        .setRequired(false)))
+        .addSubcommand(subcommand =>
+            subcommand
+                .setName('heure')
+                .setDescription('Heure locale d’envoi du message quotidien (0 = minuit)')
+                .addIntegerOption(option =>
+                    option.setName('heure')
+                        .setDescription('Heure d’envoi, de 0 à 23')
+                        .setRequired(true)
+                        .setMinValue(0)
+                        .setMaxValue(23)))
+        .addSubcommand(subcommand =>
+            subcommand
+                .setName('ville')
+                .setDescription('Ville de la météo du message quotidien (vide : météo France)')
+                .addStringOption(option =>
+                    option.setName('nom')
+                        .setDescription('Exemple : Lausanne, Montréal, Lyon')
+                        .setMaxLength(100)
                         .setRequired(false)))
         .addSubcommand(subcommand =>
             subcommand
@@ -140,6 +168,89 @@ module.exports = {
             }
         }
 
+        if (subcommand === 'role-anniversaire') {
+            const role = interaction.options.getRole('role');
+            const server = configManager.getServer(guildId);
+            if (!server) {
+                return interaction.reply({
+                    content: '❌ Aucun canal n’est configuré. Utilisez `/configurer canal` d’abord.',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+            if (role && (role.id === guildId || role.managed)) {
+                return interaction.reply({ content: '❌ Ce rôle ne peut pas être attribué.', flags: MessageFlags.Ephemeral });
+            }
+            if (role && !role.editable) {
+                return interaction.reply({
+                    content: '❌ Je ne peux pas gérer ce rôle : il doit être placé sous mon rôle, et j’ai besoin de la permission « Gérer les rôles ».',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            // L'ancien rôle est retiré à ceux qui l'ont encore aujourd'hui.
+            if (server.birthday_role_id) {
+                for (const userId of configManager.getBirthdayRoleHolders(server)) {
+                    await interaction.guild.members.removeRole({ user: userId, role: server.birthday_role_id }).catch(() => {});
+                }
+            }
+            configManager.setBirthdayRole(guildId, role?.id || null);
+            return interaction.reply({
+                content: role
+                    ? `✅ Le rôle <@&${role.id}> sera donné aux membres le jour de leur anniversaire, à l’envoi du message quotidien.`
+                    : '✅ Rôle d’anniversaire désactivé.',
+                allowedMentions: { parse: [] },
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
+        if (subcommand === 'heure') {
+            const server = configManager.getServer(guildId);
+            if (!server) {
+                return interaction.reply({
+                    content: '❌ Aucun canal n’est configuré. Utilisez `/configurer canal` d’abord.',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const hour = interaction.options.getInteger('heure');
+            configManager.setSendHour(guildId, hour);
+            return interaction.reply({
+                content: `✅ Le message quotidien sera envoyé à ${hour} h (fuseau \`${server.timezone || 'Europe/Paris'}\`).`,
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
+        if (subcommand === 'ville') {
+            const server = configManager.getServer(guildId);
+            if (!server) {
+                return interaction.reply({
+                    content: '❌ Aucun canal n’est configuré. Utilisez `/configurer canal` d’abord.',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const query = interaction.options.getString('nom')?.trim();
+            if (!query) {
+                configManager.setWeatherCity(guildId, null);
+                return interaction.reply({ content: '✅ Météo locale désactivée : retour à l’image météo France.', flags: MessageFlags.Ephemeral });
+            }
+
+            await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+            let place;
+            try {
+                place = await geocodeCity(query);
+            } catch (error) {
+                console.error('Erreur de géocodage:', error.message);
+                return interaction.editReply('❌ Le service météo ne répond pas, réessayez plus tard.');
+            }
+            if (!place) {
+                return interaction.editReply('❌ Ville introuvable. Essayez avec un autre nom ou ajoutez le pays (ex. « Paris, France »).');
+            }
+
+            configManager.setWeatherCity(guildId, place);
+            return interaction.editReply(`✅ Météo locale : **${place.label}**.`);
+        }
+
         if (subcommand === 'fuseau') {
             const timezone = interaction.options.getString('timezone');
             const server = configManager.getServer(guildId);
@@ -200,7 +311,10 @@ module.exports = {
                 .addFields(
                     { name: 'Canal', value: `<#${server.channel_id}>`, inline: true },
                     { name: 'Rôle', value: server.role_id ? `<@&${server.role_id}>` : 'Aucun', inline: true },
+                    { name: 'Rôle d’anniversaire', value: server.birthday_role_id ? `<@&${server.birthday_role_id}>` : 'Aucun', inline: true },
                     { name: 'Fuseau horaire', value: server.timezone || 'Europe/Paris', inline: true },
+                    { name: 'Heure d’envoi', value: `${server.send_hour ?? 0} h`, inline: true },
+                    { name: 'Météo', value: server.weather_city || 'France (image)', inline: true },
                     { name: 'Statut', value: server.enabled ? '✅ Actif' : '❌ Inactif', inline: true },
                     {
                         name: 'Sections masquées',

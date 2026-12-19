@@ -10,6 +10,10 @@ const {
 const commandManager = require('./command_manager');
 const configManager = require('./config_manager');
 const newsConfig = require('./news_config_manager');
+const database = require('./database_manager');
+const { updateBirthdayRole } = require('./birthday_role');
+const { getDailyWeather } = require('./weather_helper');
+const { normalizeTimeZone } = require('./daily_scheduler');
 const { buildDailyMessages } = require('./daily_renderer');
 const {
     finalizeDailyContent,
@@ -48,6 +52,23 @@ function getActiveServers() {
     }];
 }
 
+// Ne lève jamais d'erreur : un échec ici ne doit pas faire renvoyer le message quotidien.
+async function applyBirthdayRole(server, date) {
+    if (!server.birthday_role_id) return;
+    try {
+        const guild = await client.guilds.fetch(server.guild_id);
+        const holders = await updateBirthdayRole({
+            guild,
+            roleId: server.birthday_role_id,
+            birthdayUserIds: database.getBirthdaysOn(date, server.guild_id).map(birthday => birthday.user_id),
+            previousHolders: configManager.getBirthdayRoleHolders(server)
+        });
+        configManager.setBirthdayRoleHolders(server.guild_id, holders);
+    } catch (error) {
+        console.error(`Rôle d'anniversaire non mis à jour sur ${server.guild_id}:`, error.message);
+    }
+}
+
 async function sendPreparedMessage(server, sections, date) {
     const channel = await client.channels.fetch(server.channel_id);
     if (!channel?.isSendable()) {
@@ -61,18 +82,31 @@ async function sendPreparedMessage(server, sections, date) {
     // /actus desactiver masque aussi les actus du message quotidien.
     if (newsConfig.getNewsConfig(server.guild_id)?.enabled === 0) disabled.add('news');
 
+    // Avec une ville configurée, la météo locale remplace l'image météo France.
+    const hasCity = server.weather_lat != null && server.weather_lon != null;
+    if (hasCity && !disabled.has('weather')) {
+        const weather = await getDailyWeather({
+            city: server.weather_city,
+            latitude: server.weather_lat,
+            longitude: server.weather_lon
+        }, date, normalizeTimeZone(server.timezone || 'Europe/Paris'));
+        if (weather) guildSections.push({ id: 'weather', title: 'Météo', content: weather });
+    }
+
     const payloads = buildDailyMessages({
         sections: guildSections.filter(section => !disabled.has(section.id)),
         date,
         roleId: server.role_id,
         botUserId: client.user.id,
-        showWeather: !disabled.has('weather')
+        showWeather: !hasCity && !disabled.has('weather')
     });
 
     for (const [index, payload] of payloads.entries()) {
         await channel.send(payload);
         console.log(`Message ${index + 1}/${payloads.length} envoyé dans ${server.channel_id}`);
     }
+
+    await applyBirthdayRole(server, date);
 }
 
 async function sendDailyMessageManually() {
@@ -131,7 +165,7 @@ client.once('ready', async readyClient => {
         await sendDailyMessageManually();
     } else {
         scheduler.start();
-        console.log('Planificateur quotidien démarré (préparation locale à 23 h, envoi à minuit).');
+        console.log('Planificateur quotidien démarré (préparation l’heure d’avant, envoi à l’heure de chaque serveur).');
     }
 });
 

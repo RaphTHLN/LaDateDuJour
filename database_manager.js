@@ -85,6 +85,17 @@ function getBirthday(jour, mois, guildId) {
     }
 }
 
+// Anniversaires à fêter à une date donnée. Les années non bissextiles, les personnes
+// nées un 29 février sont fêtées le 28.
+function getBirthdaysOn(date, guildId) {
+    const day = date.getDate();
+    const month = date.getMonth() + 1; // JS commence les mois à 0
+    const birthdays = getBirthday(day, month, guildId);
+    const isLeapYear = new Date(date.getFullYear(), 1, 29).getMonth() === 1;
+    if (month === 2 && day === 28 && !isLeapYear) birthdays.push(...getBirthday(29, 2, guildId));
+    return birthdays;
+}
+
 function addOrUpdateBirthday(guildId, userId, jour, mois, annee) {
     if (!guildId) throw new Error('guildId requis pour enregistrer un anniversaire');
     // 'INSERT ... ON CONFLICT' permet de faire un 'UPSERT' (UPDATE or INSERT)
@@ -158,6 +169,7 @@ init();
 
 module.exports = {
     getBirthday,
+    getBirthdaysOn,
     addOrUpdateBirthday,
     getBirthdayForUser,
     deleteBirthday,
