@@ -15,6 +15,7 @@ const OPTIONAL_SECTIONS = {
     'server-events': 'Événements du serveur',
     'births': 'Naissances célèbres',
     'server-birthdays': 'Anniversaires du serveur',
+    'server-anniversary': 'Anniversaire de création du serveur',
     'animal-crossing': 'Animal Crossing',
     'deaths': 'Décès',
     'celebrations': 'Fêtes et journées',
