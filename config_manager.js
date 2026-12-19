@@ -9,6 +9,19 @@ if (!fs.existsSync(dir)) {
 
 const db = new Database(path.join(dir, 'config.db'));
 
+// Sections du message quotidien qu'un serveur peut masquer (l'en-tête reste toujours affiché).
+const OPTIONAL_SECTIONS = {
+    'events': 'Événements historiques',
+    'server-events': 'Événements du serveur',
+    'births': 'Naissances célèbres',
+    'server-birthdays': 'Anniversaires du serveur',
+    'animal-crossing': 'Animal Crossing',
+    'deaths': 'Décès',
+    'celebrations': 'Fêtes et journées',
+    'news': 'Actualités',
+    'weather': 'Météo'
+};
+
 function init() {
     try {
         db.pragma('journal_mode = WAL');
@@ -29,6 +42,10 @@ function init() {
         const columns = db.prepare('PRAGMA table_info(servers)').all();
         if (!columns.some(column => column.name === 'last_sent')) {
             db.prepare('ALTER TABLE servers ADD COLUMN last_sent TEXT').run();
+        }
+        // On stocke les sections masquées : une nouvelle section est donc active par défaut partout.
+        if (!columns.some(column => column.name === 'disabled_sections')) {
+            db.prepare("ALTER TABLE servers ADD COLUMN disabled_sections TEXT NOT NULL DEFAULT ''").run();
         }
 
         console.log("Config database initialisée avec succès.");
@@ -101,6 +118,21 @@ function enableServer(guildId) {
 }
 
 
+function getDisabledSections(server) {
+    return new Set((server?.disabled_sections || '').split(',').filter(Boolean));
+}
+
+
+function setSectionEnabled(guildId, sectionId, enabled) {
+    if (!(sectionId in OPTIONAL_SECTIONS)) throw new Error(`Section inconnue : ${sectionId}`);
+    const disabled = getDisabledSections(getServer(guildId));
+    if (enabled) disabled.delete(sectionId);
+    else disabled.add(sectionId);
+    db.prepare('UPDATE servers SET disabled_sections = ? WHERE guild_id = ?').run([...disabled].join(','), guildId);
+    return disabled;
+}
+
+
 function markSent(guildId, dateKey) {
     db.prepare('UPDATE servers SET last_sent = ? WHERE guild_id = ?').run(dateKey, guildId);
 }
@@ -119,6 +151,9 @@ function deleteServer(guildId) {
 init();
 
 module.exports = {
+    OPTIONAL_SECTIONS,
+    getDisabledSections,
+    setSectionEnabled,
     addOrUpdateServer,
     getServer,
     getAllActiveServers,

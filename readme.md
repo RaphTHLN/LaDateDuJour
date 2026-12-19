@@ -43,6 +43,7 @@ Un bot Discord qui envoie chaque jour un message récapitulatif avec les événe
 - `/configurer role` : Définir le rôle à mentionner
 - `/configurer fuseau <timezone>` : Définir le fuseau IANA utilisé pour la préparation à 23 h et l'envoi à minuit
 - `/configurer voir` : Afficher la configuration du serveur
+- `/configurer sections <section> <afficher>` : Afficher ou masquer une section du message quotidien (événements, naissances, décès, fêtes, actualités, météo…)
 - `/configurer activer` : Activer les envois pour ce serveur
 - `/configurer desactiver` : Désactiver les envois pour ce serveur
 

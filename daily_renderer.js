@@ -66,7 +66,7 @@ function packSections(sections, roleId) {
     return chunks.length ? chunks : [['Aucune information disponible pour cette date.']];
 }
 
-function buildDailyMessages({ sections, date, roleId, botUserId }) {
+function buildDailyMessages({ sections, date, roleId, botUserId, showWeather = true }) {
     const chunks = packSections(sections, roleId);
     return chunks.map((chunk, index) => {
         const isLast = index === chunks.length - 1;
@@ -77,14 +77,16 @@ function buildDailyMessages({ sections, date, roleId, botUserId }) {
         });
 
         if (isLast) {
-            children.push(
-                separator({ divider: true, spacing: 'large' }),
-                mediaGallery({
+            children.push(separator({ divider: true, spacing: 'large' }));
+            if (showWeather) {
+                children.push(mediaGallery({
                     items: [{
                         media: { url: getWeatherImageURL(date) },
                         description: `Météo du ${date.toLocaleDateString('fr-FR')}`
                     }]
-                }),
+                }));
+            }
+            children.push(
                 text('### Sources'),
                 sourceRow(),
                 text(`**Envoyé par : <@${botUserId}>**`)
