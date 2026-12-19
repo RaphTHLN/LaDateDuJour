@@ -12,6 +12,8 @@ const configManager = require('./config_manager');
 const newsConfig = require('./news_config_manager');
 const database = require('./database_manager');
 const { updateBirthdayRole } = require('./birthday_role');
+const { getDailyWeather } = require('./weather_helper');
+const { normalizeTimeZone } = require('./daily_scheduler');
 const { buildDailyMessages } = require('./daily_renderer');
 const {
     finalizeDailyContent,
@@ -80,12 +82,23 @@ async function sendPreparedMessage(server, sections, date) {
     // /actus desactiver masque aussi les actus du message quotidien.
     if (newsConfig.getNewsConfig(server.guild_id)?.enabled === 0) disabled.add('news');
 
+    // Avec une ville configurée, la météo locale remplace l'image météo France.
+    const hasCity = server.weather_lat != null && server.weather_lon != null;
+    if (hasCity && !disabled.has('weather')) {
+        const weather = await getDailyWeather({
+            city: server.weather_city,
+            latitude: server.weather_lat,
+            longitude: server.weather_lon
+        }, date, normalizeTimeZone(server.timezone || 'Europe/Paris'));
+        if (weather) guildSections.push({ id: 'weather', title: 'Météo', content: weather });
+    }
+
     const payloads = buildDailyMessages({
         sections: guildSections.filter(section => !disabled.has(section.id)),
         date,
         roleId: server.role_id,
         botUserId: client.user.id,
-        showWeather: !disabled.has('weather')
+        showWeather: !hasCity && !disabled.has('weather')
     });
 
     for (const [index, payload] of payloads.entries()) {

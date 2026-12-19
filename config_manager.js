@@ -48,7 +48,11 @@ function init() {
             // Membres qui ont reçu le rôle d'anniversaire, pour le leur retirer ensuite.
             birthday_role_holders: "TEXT NOT NULL DEFAULT ''",
             // Heure locale d'envoi du message quotidien (0 = minuit).
-            send_hour: 'INTEGER NOT NULL DEFAULT 0'
+            send_hour: 'INTEGER NOT NULL DEFAULT 0',
+            // Ville de la météo locale (sans ville : image météo France).
+            weather_city: 'TEXT',
+            weather_lat: 'REAL',
+            weather_lon: 'REAL'
         };
         const existing = new Set(db.prepare('PRAGMA table_info(servers)').all().map(column => column.name));
         for (const [name, definition] of Object.entries(addedColumns)) {
@@ -161,6 +165,13 @@ function setSendHour(guildId, hour) {
 }
 
 
+// place : { name, latitude, longitude } renvoyé par le géocodage, ou null pour revenir à la météo France.
+function setWeatherCity(guildId, place) {
+    db.prepare('UPDATE servers SET weather_city = ?, weather_lat = ?, weather_lon = ? WHERE guild_id = ?')
+        .run(place?.name ?? null, place?.latitude ?? null, place?.longitude ?? null, guildId);
+}
+
+
 function markSent(guildId, dateKey) {
     db.prepare('UPDATE servers SET last_sent = ? WHERE guild_id = ?').run(dateKey, guildId);
 }
@@ -186,6 +197,7 @@ module.exports = {
     setBirthdayRoleHolders,
     setBirthdayRole,
     setSendHour,
+    setWeatherCity,
     addOrUpdateServer,
     getServer,
     getAllActiveServers,

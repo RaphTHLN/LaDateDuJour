@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, ChannelType, MessageFlags, EmbedBuilder, PermissionFlagsBits, InteractionContextType, ApplicationIntegrationType } = require('discord.js');
 const configManager = require('../config_manager');
+const { geocodeCity } = require('../weather_helper');
 
 module.exports = {
     enabled: true,
@@ -44,6 +45,15 @@ module.exports = {
                         .setRequired(true)
                         .setMinValue(0)
                         .setMaxValue(23)))
+        .addSubcommand(subcommand =>
+            subcommand
+                .setName('ville')
+                .setDescription('Ville de la météo du message quotidien (vide : météo France)')
+                .addStringOption(option =>
+                    option.setName('nom')
+                        .setDescription('Exemple : Lausanne, Montréal, Lyon')
+                        .setMaxLength(100)
+                        .setRequired(false)))
         .addSubcommand(subcommand =>
             subcommand
                 .setName('fuseau')
@@ -210,6 +220,37 @@ module.exports = {
             });
         }
 
+        if (subcommand === 'ville') {
+            const server = configManager.getServer(guildId);
+            if (!server) {
+                return interaction.reply({
+                    content: '❌ Aucun canal n’est configuré. Utilisez `/configurer canal` d’abord.',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const query = interaction.options.getString('nom')?.trim();
+            if (!query) {
+                configManager.setWeatherCity(guildId, null);
+                return interaction.reply({ content: '✅ Météo locale désactivée : retour à l’image météo France.', flags: MessageFlags.Ephemeral });
+            }
+
+            await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+            let place;
+            try {
+                place = await geocodeCity(query);
+            } catch (error) {
+                console.error('Erreur de géocodage:', error.message);
+                return interaction.editReply('❌ Le service météo ne répond pas, réessayez plus tard.');
+            }
+            if (!place) {
+                return interaction.editReply('❌ Ville introuvable. Essayez avec un autre nom ou ajoutez le pays (ex. « Paris, France »).');
+            }
+
+            configManager.setWeatherCity(guildId, place);
+            return interaction.editReply(`✅ Météo locale : **${place.label}**.`);
+        }
+
         if (subcommand === 'fuseau') {
             const timezone = interaction.options.getString('timezone');
             const server = configManager.getServer(guildId);
@@ -273,6 +314,7 @@ module.exports = {
                     { name: 'Rôle d’anniversaire', value: server.birthday_role_id ? `<@&${server.birthday_role_id}>` : 'Aucun', inline: true },
                     { name: 'Fuseau horaire', value: server.timezone || 'Europe/Paris', inline: true },
                     { name: 'Heure d’envoi', value: `${server.send_hour ?? 0} h`, inline: true },
+                    { name: 'Météo', value: server.weather_city || 'France (image)', inline: true },
                     { name: 'Statut', value: server.enabled ? '✅ Actif' : '❌ Inactif', inline: true },
                     {
                         name: 'Sections masquées',
