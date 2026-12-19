@@ -13,6 +13,7 @@ const newsConfig = require('./news_config_manager');
 const database = require('./database_manager');
 const { updateBirthdayRole } = require('./birthday_role');
 const { getDailyWeather } = require('./weather_helper');
+const { getServerAnniversaryLine } = require('./server_anniversary');
 const { normalizeTimeZone } = require('./daily_scheduler');
 const { buildDailyMessages } = require('./daily_renderer');
 const {
@@ -82,6 +83,16 @@ async function sendPreparedMessage(server, sections, date) {
     // /actus desactiver masque aussi les actus du message quotidien.
     if (newsConfig.getNewsConfig(server.guild_id)?.enabled === 0) disabled.add('news');
 
+    const timeZone = normalizeTimeZone(server.timezone || 'Europe/Paris');
+    const anniversary = disabled.has('server-anniversary') ? '' : getServerAnniversaryLine(server.guild_id, date, timeZone);
+    if (anniversary) {
+        // Copie de l'en-tête : les sections préparées sont partagées entre tous les serveurs.
+        const index = guildSections.findIndex(section => section.id === 'header');
+        if (index !== -1) {
+            guildSections[index] = { ...guildSections[index], content: `${guildSections[index].content}\n\n${anniversary}` };
+        }
+    }
+
     // Avec une ville configurée, la météo locale remplace l'image météo France.
     const hasCity = server.weather_lat != null && server.weather_lon != null;
     if (hasCity && !disabled.has('weather')) {
@@ -89,7 +100,7 @@ async function sendPreparedMessage(server, sections, date) {
             city: server.weather_city,
             latitude: server.weather_lat,
             longitude: server.weather_lon
-        }, date, normalizeTimeZone(server.timezone || 'Europe/Paris'));
+        }, date, timeZone);
         if (weather) guildSections.push({ id: 'weather', title: 'Météo', content: weather });
     }
 
